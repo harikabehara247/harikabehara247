@@ -72,9 +72,11 @@ foreach (['http://127.0.0.1/', 'http://localhost/', 'http://169.254.169.254/late
     'file:///etc/passwd', 'gopher://example.com/', 'http://user:pw@example.com/', 'http://example.com:8080/', 'http://0.0.0.0/', 'http://2130706433/'] as $u) {
     $e = $throws(function () use ($u) { bzp_fetch($u); }); $T('Refused: ' . $u, $e !== '', $e);
 }
-$e = $throws(function () { bzp_fetch('https://httpbin.org/redirect-to?url=http%3A%2F%2F127.0.0.1%2F'); });
+$e = $throws(function () { bzp_fetch('https://hview.in/business-staging/p1-redirect-test.php?to=lo'); });
 $T('Redirect from a public site to 127.0.0.1 refused', $e !== '' && stripos($e, 'cannot be read') !== false, $e);
-$e = $throws(function () { bzp_fetch('https://httpbin.org/redirect-to?url=http%3A%2F%2F169.254.169.254%2F'); });
+$e = $throws(function () { bzp_fetch('https://hview.in/business-staging/p1-redirect-test.php?to=meta'); });
+$e2 = $throws(function () { bzp_fetch('https://hview.in/business-staging/p1-redirect-test.php?to=chain'); });
+$T('Two-hop redirect ending at 10.0.0.1 refused', $e2 !== '' && stripos($e2, 'cannot be read') !== false, $e2);
 $T('Redirect to cloud metadata address refused', $e !== '' && stripos($e, 'cannot be read') !== false, $e);
 $txt = ''; $e = $throws(function () use (&$txt) { $txt = bz_fetch_text('https://example.com/'); });
 $T('A normal public page still imports', $e === '' && stripos($txt, 'Example Domain') !== false, $e ?: mb_substr($txt, 0, 40));
@@ -116,7 +118,7 @@ $cases = [
  ['Can I come today 10:30 am? +91 91234 56789', ['pref_date' => $td, 'pref_time' => '10:30', 'phone' => '9123456789']],
  ['I have 2 amazing kids', [], ['pref_time', 'name']],
 ];
-foreach ($cases as [$msg, $want, $absent]) {
+foreach ($cases as $cs) { [$msg, $want] = $cs; $absent = $cs[2] ?? [];
     $got = bzp_extract($msg, $svcs, $now); $ok = true;
     foreach ($want as $k2 => $v) if (($got[$k2] ?? null) !== $v) $ok = false;
     foreach (($absent ?? []) as $k2) if (isset($got[$k2])) $ok = false;
