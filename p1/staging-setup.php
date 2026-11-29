@@ -17,6 +17,10 @@ foreach (['lib.php', 'public.php', 'app.php'] as $f) {
     file_put_contents("bz-stage/$f", $s);
     echo "bz-stage/$f written (lint separately)\n";
 }
+/* staging gets its own copy of the chat and app assets (bz_v points to /assets/business-staging/) */
+@mkdir('assets/business-staging', 0755, true);
+foreach (glob('assets/business/*') as $f) if (is_file($f)) copy($f, 'assets/business-staging/' . basename($f));
+echo 'assets copied: ' . count(glob('assets/business-staging/*')) . "\n";
 file_put_contents('bz-stage/.htaccess', "Require all denied\nDeny from all\n");
 $front = <<<'PHPF'
 <?php
