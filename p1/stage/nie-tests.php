@@ -120,6 +120,8 @@ $T('"how much is it?" with no context gives the price list, not a guess', ($r['n
 $pdo->prepare('UPDATE hv_bzs_convos SET nie_state = ? WHERE id = ?')->execute([json_encode(['svc' => (int)substr($sref['Facial'], 1), 't' => time() - 3600]), $c['id']]);
 $r = nie_reply($pdo, $wA, $fresh($c), 'how much is it?');
 $T('Context expires after 30 minutes', substr_count($r['reply'], '•') >= 5);
+$c = $conv($A); $r = nie_reply($pdo, $wA, $c, 'haircut price');
+$T('"haircut price" with men\'s and women\'s haircuts lists both prices', strpos($r['reply'], '299') !== false && strpos($r['reply'], '499') !== false, mb_substr(str_replace("\n", ' / ', $r['reply']), 0, 90));
 /* ---------------- replies in the customer\'s language */
 $sec = 'language';
 $r = nie_reply($pdo, $wA, $conv($A), 'హెయిర్ కట్ ధర ఎంత'); $T('Telugu question → Telugu template', strpos($r['reply'], 'ధర') !== false, $r['reply']);

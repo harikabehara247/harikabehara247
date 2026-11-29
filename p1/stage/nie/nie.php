@@ -194,7 +194,7 @@ function nie_search(array $ix, array $a, $kinds = ['faq', 'service', 'doc'], $li
 }
 /* which service is the customer talking about? → [doc, score] or null */
 function nie_find_service(array $ix, array $a){
-    $best = null; $bs = 0.0;
+    $best = null; $bs = 0.0; $score = []; $byRef = [];
     foreach ($ix['services'] as $d) {
         foreach ($d['qnorm'] as $i => $qn) {
             $sc = 0.0;
@@ -206,9 +206,12 @@ function nie_find_service(array $ix, array $a){
                 $sc = max($in ? 0.5 + 0.5 * $cov : 0, nie_dice($a['grams'], $d['qgrams'][$i]) >= 0.6 ? 0.75 : 0, count($rg) >= 5 && $contain >= 0.8 ? 0.8 : 0);
             }
             if ($sc > $bs) { $bs = $sc; $best = $d; }
+            $score[$d['ref']] = max($score[$d['ref']] ?? 0, $sc); $byRef[$d['ref']] = $d;
         }
     }
-    return $bs >= 0.75 ? [$best, $bs] : null;
+    if ($bs < 0.75) return null;
+    $ties = []; foreach ($score as $ref => $sc) if (abs($sc - $bs) < 0.001) $ties[] = $byRef[$ref];   /* "haircut" when there is a men's and a women's haircut */
+    return [$best, $bs, $ties];
 }
 
 /* ---------------------------------------------------------------- answers */
@@ -256,7 +259,7 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
     $svc = nie_find_service($ix, $a);
     $svcFromContext = false;
     if (!$svc && !empty($st['svc']) && (isset($C['price']) || isset($C['duration']) || isset($C['book']) || isset($C['yes']))) {
-        foreach ($ix['services'] as $d) if ((int)$d['row']['id'] === (int)$st['svc']) { $svc = [$d, 1.0]; $svcFromContext = true; }
+        foreach ($ix['services'] as $d) if ((int)$d['row']['id'] === (int)$st['svc']) { $svc = [$d, 1.0, [$d]]; $svcFromContext = true; }
     }
     $sid = $svc ? (int)$svc[0]['row']['id'] : ($st['svc'] ?? null);
     $phone = $c['phone'] ?? '';
@@ -300,7 +303,8 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
     if (isset($C['dayaftertomorrow'])) $days[] = strtolower(date('D', strtotime('+2 days')));
     $asksPrice = isset($C['price']) || (!$C && $svc && ($st['intent'] ?? '') === 'price');
     if ($asksPrice) {
-        if ($svc) $parts[] = nie_svc_price_line($w, $svc[0], $L);
+        if ($svc && count($svc[2]) > 1) $parts[] = implode("\n", array_map(function ($d) use ($w, $L) { return '• ' . nie_svc_price_line($w, $d, $L); }, $svc[2]));
+        elseif ($svc) $parts[] = nie_svc_price_line($w, $svc[0], $L);
         elseif ($ix['services'] && !$a['unknown']) { $l = []; foreach (array_slice($ix['services'], 0, 12) as $d) $l[] = '• ' . $d['row']['title'] . ' — ' . bz_price_txt($d['row']); $parts[] = nie_t('price_list', $L) . "\n" . implode("\n", $l); }
     }
     if (isset($C['duration']) && $svc) $parts[] = nie_t('duration_one', $L, ['s' => $svc[0]['row']['title'], 'm' => (int)$svc[0]['row']['duration'] ?: (int)$w['cfg']['slot']]);
