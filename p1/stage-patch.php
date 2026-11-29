@@ -23,6 +23,11 @@ $P = [
   /* structured lead fields from the AI, validated on the server in bz_lead_upsert */
   ['\"need\":\"what they want\",\"value\":price number or null}', '\"need\":\"what they want\",\"service_id\":number or null,\"preferred_date\":\"YYYY-MM-DD or empty\",\"preferred_time\":\"HH:MM 24h or morning/evening or empty\",\"value\":price number or null}'],
   ["'need' => \$L['need'] ?? '', 'value' =>", "'need' => \$L['need'] ?? '', 'need_strong' => 1, 'service_id' => (int)(\$L['service_id'] ?? 0), 'pref_date' => (string)(\$L['preferred_date'] ?? ''), 'pref_time' => (string)(\$L['preferred_time'] ?? ''), 'value' =>"],
+  /* P0-02: only verified claims */
+  ["'600 AI conversations a month'", "'600 customer conversations a month'"],
+  ["'2,500 AI conversations a month'", "'2,500 customer conversations a month'"],
+  ["'8,000 AI conversations a month'", "'8,000 customer conversations a month'"],
+  ["'WhatsApp number connection (assisted setup)'", "'WhatsApp Business number connection (coming soon)'"],
  ],
  'public.php' => [
   ['function bz_rate(PDO $pdo, $key, $max, $sec){', 'function bz_rate_legacy(PDO $pdo, $key, $max, $sec){'],
@@ -34,6 +39,8 @@ $P = [
   ["bz_use(\$pdo, \$w['id'], 'convos');", "/* P0-04: a conversation is counted on the first customer message (bzp_count_message), not when the window opens */"],
   ['$c = $conv(true); $q = $pdo->prepare("SELECT id, role, body, meta FROM hv_bzs_msgs', "bz_use(\$pdo, \$w['id'], 'opens'); \$c = \$conv(false, true); \$q = \$pdo->prepare(\"SELECT id, role, body, meta FROM hv_bzs_msgs"],
   ["\$uid = bz_msg(\$pdo, \$c, 'user', \$text);", "if (!bz_rate(\$pdo, 'ws:' . (int)\$w['id'], 900, 3600)) bz_json(['error' => 'This chat is very busy right now. Please try again in a few minutes.'], 429);\n        \$uid = bz_msg(\$pdo, \$c, 'user', \$text); bzp_count_message(\$pdo, \$w, \$c);"],
+  ["Connecting it to your own WhatsApp Business number is available on Growth and Business plans with assisted setup on the official WhatsApp Business Platform; Meta\\'s own conversation charges apply.", "Replies inside your own WhatsApp Business number are coming soon, through the official WhatsApp Business Platform (Meta\\'s own conversation charges will apply). We will confirm before it is offered to you."],
+  ["With the optional AI engine it replies in the customer\\'s own language — Urdu, Telugu, Tamil, Marathi, Bengali, Gujarati and more.", "Replies in the customer\\'s own language and script (Telugu, Tamil, Urdu, Marathi and more) come with the AI engine, which is being tested now."],
  ],
  'app.php' => [
   ["\$pdo->prepare('INSERT INTO hv_bzs_pay (ws_id, member_id, plan, months, amount, utr, status, created_at) VALUES (?,?,?,?,?,?,\\'pending\\',NOW())')->execute([\$id, (int)\$m['id'], \$plan, \$mo, bz_plan_total(\$P[\$plan]['price'], \$mo), substr(\$utr, 0, 40)]);",
