@@ -42,6 +42,7 @@ function nie_lex_synonyms(){
         'reschedule' => 'reschedule postpone prepone change shift बदलना మార్చాలి',
         'payment' => 'payment pay upi gpay phonepe paytm card cash online भुगतान पेमेंट చెల్లింపు పేమెంట్',
         'offer' => 'offer offers discount discounts deal deals coupon sale chhoot ऑफर छूट डिस्काउंट ఆఫర్ డిస్కౌంట్ తగ్గింపు',
+        'home' => 'home house residence ghar घर ఇల్లు ఇంటికి',
         'parking' => 'parking park पार्किंग పార్కింగ్',
         'duration' => 'duration long minutes mins der समय-अवधि వ్యవధి',
         'doctor' => 'doctor doctors dr daktar physician dentist specialist डॉक्टर डाक्टर డాక్టర్ వైద్యుడు',
