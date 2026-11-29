@@ -138,7 +138,7 @@ function nie_index(PDO $pdo, array $w){
             continue;
         }
         $d = ['ref' => ($r['kind'] === 'faq' ? 'f' : 's') . $r['id'], 'kind' => $r['kind'], 'row' => $r, 'qs' => array_merge([(string)$r['title']], $vars), 'body' => (string)$r['body'], 'lang' => $r['lang'] ?? ''];
-        $docs[] = $d; if ($r['kind'] === 'service') $services[] = $d;
+        $docs[] = $d;
     }
     $df = []; $tot = 0;
     foreach ($docs as &$d) {
@@ -150,6 +150,7 @@ function nie_index(PDO $pdo, array $w){
         foreach (array_keys($d['tf_q'] + $d['tf_b']) as $t) $df[$t] = ($df[$t] ?? 0) + 1;
     }
     unset($d);
+    $services = array_values(array_filter($docs, function ($d) { return $d['kind'] === 'service'; }));
     $vocab = $df; foreach (nie_syn_map() as $k => $v) if (preg_match('/^[a-z]{4,}$/', $k)) $vocab[$k] = 1;
     foreach ($wsSyn as $k => $v) if (preg_match('/^[a-z]{4,}$/', $k)) $vocab[$k] = 1;
     return $cache[$key] = ['ver' => $ver, 'docs' => $docs, 'services' => $services, 'df' => $df, 'N' => count($docs), 'avgdl' => $docs ? $tot / count($docs) : 1, 'vocab' => $vocab, 'wsSyn' => $wsSyn];
@@ -163,7 +164,8 @@ function nie_analyze(array $ix, $text){
     $tok = nie_tokens($canon, $ix['wsSyn'], $ix['vocab'], $fixed);
     $intentSet = array_flip(nie_lex_intents());
     $concepts = []; foreach ($tok as $t) if (isset($intentSet[$t]) || in_array($t, ['today', 'tomorrow', 'dayaftertomorrow', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], true)) $concepts[$t] = 1;
-    return ['norm' => $norm, 'canon' => $canon, 'lang' => $lang, 'tokens' => $tok, 'concepts' => $concepts, 'fixed' => $fixed, 'grams' => nie_grams($canon)];
+    $unk = []; foreach ($tok as $t) if (!isset($ix['vocab'][$t]) && !isset($concepts[$t]) && !preg_match('/^\d+$/', $t) && !in_array($t, nie_lex_intents(), true) && !in_array($t, array_values(nie_syn_map()), true)) $unk[] = $t;
+    return ['norm' => $norm, 'canon' => $canon, 'lang' => $lang, 'tokens' => $tok, 'concepts' => $concepts, 'fixed' => $fixed, 'grams' => nie_grams($canon), 'unknown' => array_values(array_unique($unk))];
 }
 /* ranked knowledge matches → [[doc, conf, parts], ...] */
 function nie_search(array $ix, array $a, $kinds = ['faq', 'service', 'doc'], $limit = 5){
@@ -171,7 +173,7 @@ function nie_search(array $ix, array $a, $kinds = ['faq', 'service', 'doc'], $li
     $k1 = 1.2; $b = 0.75; $q = array_values(array_unique($a['tokens'])); $res = [];
     /* denominator: what a perfect question match would score (unknown words count, so off-topic questions score low) */
     $maxIdf = log(1 + ($ix['N'] + 0.5) / 0.5); $den = 0.0;
-    foreach ($q as $t) $den += (isset($ix['df'][$t]) ? nie_idf($ix, $t) : $maxIdf * 0.6) * (2 * ($k1 + 1)) / (2 + $k1);
+    foreach ($q as $t) $den += (isset($ix['df'][$t]) ? nie_idf($ix, $t) : $maxIdf) * (2 * ($k1 + 1)) / (2 + $k1);
     foreach ($ix['docs'] as $d) {
         if (!in_array($d['kind'], $kinds, true)) continue;
         $s = 0.0; $hit = 0;
@@ -270,7 +272,10 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
     /* 3. FAQ first when it clearly answers the question and no specific service is named */
     $hits = nie_search($ix, $a, ['faq', 'doc']);
     $top = $hits[0] ?? null;
-    if ($top && $top[1] >= 0.62 && !isset($C['book']) && (!$svc || ($svc[1] < 1.0 && $top[1] >= 0.7))) {
+    $faqExtra = false;
+    if ($top && $svc) { $svTok = array_merge(...array_map(function ($q) use ($ix) { return nie_tokens($q, $ix['wsSyn']); }, $svc[0]['qnorm'] ?: [''])); $intentSet = nie_lex_intents();
+        foreach ($a['tokens'] as $t) if (isset($top[0]['tf_q'][$t]) && !in_array($t, $svTok, true) && !in_array($t, $intentSet, true)) { $faqExtra = true; break; } }
+    if ($top && $top[1] >= 0.62 && !isset($C['book']) && (!$svc || ($svc[1] < 1.0 && $top[1] >= 0.7 && $faqExtra))) {
         return $done(['reply' => trim($top[0]['body']), 'buttons' => $btnStd], 'answered', $top[0]['ref'], $top[1], ['svc' => $sid, 'pending' => null]);
     }
     if (isset($C['cancel']) || isset($C['reschedule'])) {
@@ -294,7 +299,7 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
     $asksPrice = isset($C['price']) || (!$C && $svc && ($st['intent'] ?? '') === 'price');
     if ($asksPrice) {
         if ($svc) $parts[] = nie_svc_price_line($w, $svc[0], $L);
-        elseif ($ix['services']) { $l = []; foreach (array_slice($ix['services'], 0, 12) as $d) $l[] = '• ' . $d['row']['title'] . ' — ' . bz_price_txt($d['row']); $parts[] = nie_t('price_list', $L) . "\n" . implode("\n", $l); }
+        elseif ($ix['services'] && !$a['unknown']) { $l = []; foreach (array_slice($ix['services'], 0, 12) as $d) $l[] = '• ' . $d['row']['title'] . ' — ' . bz_price_txt($d['row']); $parts[] = nie_t('price_list', $L) . "\n" . implode("\n", $l); }
     }
     if (isset($C['duration']) && $svc) $parts[] = nie_t('duration_one', $L, ['s' => $svc[0]['row']['title'], 'm' => (int)$svc[0]['row']['duration'] ?: (int)$w['cfg']['slot']]);
     if ($days || isset($C['hours'])) {
@@ -306,7 +311,7 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
         $parts[] = ($ad ? nie_t('location', $L, ['a' => $ad]) : nie_t('no_address', $L)) . (!empty($w['cfg']['map']) ? "\n" . nie_t('map', $L, ['m' => $w['cfg']['map']]) : '') . ($w['phone'] ? "\n" . nie_t('call', $L, ['p' => $w['phone']]) : '');
     }
     if (isset($C['contact']) && !isset($C['location']) && $w['phone']) $parts[] = nie_t('call', $L, ['p' => $w['phone']]);
-    if (isset($C['services']) && $ix['services'] && !$asksPrice) { $l = []; foreach (array_slice($ix['services'], 0, 15) as $d) $l[] = '• ' . $d['row']['title']; $parts[] = nie_t('services_list', $L) . "\n" . implode("\n", $l); }
+    if (isset($C['services']) && $ix['services'] && !$asksPrice && !$a['unknown']) { $l = []; foreach (array_slice($ix['services'], 0, 15) as $d) $l[] = '• ' . $d['row']['title']; $parts[] = nie_t('services_list', $L) . "\n" . implode("\n", $l); }
     if (!$parts && $svc && !$info) { /* a service named on its own: describe it */
         $r = $svc[0]['row']; $parts[] = nie_svc_price_line($w, $svc[0], $L) . ($r['body'] ? "\n" . trim($r['body']) : '');
     }
@@ -316,7 +321,7 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
         return $done(['reply' => implode("\n\n", $parts) . $ask, 'buttons' => $btnStd], 'structured', $svc ? $svc[0]['ref'] : null, $svc ? round($svc[1], 3) : null, ['svc' => $sid, 'intent' => $intent, 'pending' => $ask ? 'book' : null]);
     }
     /* 6. knowledge answer, clarification or small talk */
-    if ($top && $top[1] >= NIE_T_ANSWER && (!isset($hits[1]) || $top[1] - $hits[1][1] >= 0.08 || trim($hits[1][0]['body']) === trim($top[0]['body']))) {
+    if ($top && $top[1] >= NIE_T_ANSWER && ($top[2]['r'] >= 0.4 || $top[2]['dice'] >= 0.8 || $top[2]['exact']) && (!isset($hits[1]) || $top[1] - $hits[1][1] >= 0.08 || trim($hits[1][0]['body']) === trim($top[0]['body']))) {
         return $done(['reply' => trim($top[0]['body']), 'buttons' => $btnStd], 'answered', $top[0]['ref'], $top[1], ['svc' => $sid, 'pending' => null]);
     }
     if (isset($C['greeting']) || mb_strlen($a['norm']) < 3) return $done(['reply' => !empty($w['cfg']['greeting']) && $L === 'en' ? $w['cfg']['greeting'] : nie_t('greeting', $L, ['b' => $w['name']]), 'buttons' => $btnStd], 'smalltalk');

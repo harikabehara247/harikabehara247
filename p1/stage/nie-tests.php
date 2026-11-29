@@ -68,7 +68,7 @@ $grade = function ($exp, $r) use ($fid, $sref) {
     if (strpos($exp, 'f:') === 0) return $o === 'answered' && $ref === $fid[substr($exp, 2)];
     if (strpos($exp, 's:') === 0) return $o === 'structured' && $ref === $sref[substr($exp, 2)];
     if ($exp === 'list') return $o === 'structured' && $ref === null && substr_count($rep, '•') >= 5;
-    if ($exp === 'hours') return $o === 'structured' && (strpos($rep, 'AM') !== false || preg_match('/closed|बंद|మూసి/u', $rep));
+    if ($exp === 'hours') return $o === 'structured' && (strpos($rep, 'AM') !== false || preg_match('/closed|band rehte|बंद|మూసి/u', $rep));
     if ($exp === 'location') return $o === 'structured' && strpos($rep, 'MG Road') !== false;
     if ($exp === 'book') return $o === 'flow' && ($r['flow'] ?? '') === 'book';
     if ($exp === 'handoff') return $o === 'handoff';

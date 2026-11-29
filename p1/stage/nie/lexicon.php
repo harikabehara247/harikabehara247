@@ -37,7 +37,7 @@ function nie_lex_synonyms(){
         'handoff' => 'human person staff manager owner agent insaan callback इंसान मैनेजर మనిషి మేనేజర్',
         'greeting' => 'hi hello hey hii hiii namaste namaskar namaskaram salaam salam vanakkam नमस्ते नमस्कार హాయ్ నమస్కారం నమస్తే',
         'thanks' => 'thanks thank thx thankyou dhanyavaad dhanyawad shukriya धन्यवाद शुक्रिया ధన్యవాదాలు థ్యాంక్స్',
-        'services' => 'services service menu offerings treatments packages list सेवाएं सर्विस సర్వీసులు సేవలు సర్వీస్',
+        'services' => 'services service menu offerings treatments treatment packages list सेवाएं सर्विस సర్వీసులు సేవలు సర్వీస్',
         'cancel' => 'cancel cancellation radd रद्द कैंसल రద్దు క్యాన్సిల్',
         'reschedule' => 'reschedule postpone prepone change shift बदलना మార్చాలి',
         'payment' => 'payment pay upi gpay phonepe paytm card cash online भुगतान पेमेंट చెల్లింపు పేమెంట్',
@@ -66,9 +66,9 @@ function nie_lex_intents(){ return ['price', 'hours', 'location', 'contact', 'bo
 function nie_lex_stopwords(){
     static $s = null; if ($s !== null) return $s;
     $w = 'a an the is are am was were be do does did can could will would shall should i you we they he she it me my your our their us to of for in on at by with and or but if what how when where which who whom why this that these those there here please pls plz sir madam maam mam hi hello also just only very so any some about from into up out tell know want need like get have has had';
-    $h = 'kya hai hain ho ka ki ke ko se me mein main mai mujhe aap aapka aapki aapke tum tera mera meri hum hamara bhi to toh na hi ji h he hy hota hoti hote karna karne karo kar sakte sakta chahiye chahte batao bataiye bolo wala wali wale ye yeh woh wo';
-    $hd = 'क्या है हैं हो का की के को से में मैं मुझे आप आपका आपकी आपके हम भी तो ही जी यह वह और या बताइए बताओ चाहिए';
-    $te = 'మీ మీరు నేను నాకు మా మేము ఏమి ఎలా ఎక్కడ ఉంది ఉందా ఉన్నారా ఉంటుంది కావాలి చెప్పండి అండి గారు ఈ ఆ కి కు లో తో మరియు లేదా ఏం ఏంటి enti ela undi unda andi garu cheppandi kavali naaku meeru';
+    $h = 'kya hai hain ho ka ki ke ko se me mein main mai mujhe aap aapka aapki aapke tum tera mera meri hum hamara bhi to toh na hi ji h he hy hota hoti hote karna karne karo kar sakte sakta chahiye chahte batao bataiye bolo wala wali wale ye yeh woh wo milega milegi milenge milta milti sakte sakta sakti dete deti dena karte karti lagega lagta padega rahe raha rahi hoga hogi hote';
+    $hd = 'क्या है हैं हो का की के को से में मैं मुझे आप आपका आपकी आपके हम भी तो ही जी यह वह और या बताइए बताओ चाहिए मिलेगा मिलेगी मिलता सकते सकता सकती करते करना होगा होगी रहे';
+    $te = 'మీ మీరు నేను నాకు మా మేము ఏమి ఎలా ఎక్కడ ఉంది ఉందా ఉన్నారా ఉంటుంది కావాలి చెప్పండి అండి గారు ఈ ఆ కి కు లో తో మరియు లేదా ఏం ఏంటి enti ela undi unda andi garu cheppandi kavali naaku meeru ఉంటారా ఉంటుందా చేస్తారా చేయాలి ఇస్తారా వస్తారా వస్తుందా ఏమైనా ఏమిటి';
     $s = array_flip(preg_split('/\s+/u', "$w $h $hd $te"));
     unset($s['when'], $s['where'], $s['how']); /* kept: they carry intent through phrases first */
     return $s;
