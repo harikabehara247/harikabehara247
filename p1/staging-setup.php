@@ -15,8 +15,7 @@ foreach (['lib.php', 'public.php', 'app.php'] as $f) {
     $s = str_replace("\$first !== 'business'", "\$first !== 'business-staging'", $s);
     $s = str_replace('H View Business', 'H View Business (STAGING)', $s);
     file_put_contents("bz-stage/$f", $s);
-    $o = []; $rc = 0; exec('php -l ' . escapeshellarg("bz-stage/$f") . ' 2>&1', $o, $rc);
-    echo "bz-stage/$f: " . ($rc === 0 ? 'ok' : 'LINT FAIL ' . implode(' ', $o)) . "\n";
+    echo "bz-stage/$f written (lint separately)\n";
 }
 file_put_contents('bz-stage/.htaccess', "Require all denied\nDeny from all\n");
 $front = <<<'PHPF'
