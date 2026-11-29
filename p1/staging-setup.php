@@ -38,6 +38,7 @@ if (!$ok) {
     http_response_code(404); header('Content-Type: text/html; charset=utf-8');
     echo '<!doctype html><meta name="robots" content="noindex"><title>Not found</title><p style="font:15px system-ui;padding:40px">Not found.</p>'; exit;
 }
+require_once $root . '/pages/_lib.php';
 if (!defined('BZ_ROOT')) define('BZ_ROOT', $root);
 require $root . '/bz-stage/public.php';
 if (!bz_route($pdo, $parts)) { http_response_code(404); echo 'Not found (staging)'; }
