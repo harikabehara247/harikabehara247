@@ -13,7 +13,7 @@ function bz_ai_providers(){
        (official pricing pages, checked 29 Nov 2026; see the provider comparison). */
     return [
         'none'      => ['label' => 'Off (built-in answer engine only)', 'model' => '', 'in' => 0, 'out' => 0],
-        'openai'    => ['label' => 'OpenAI', 'model' => 'gpt-6-luna', 'in' => 0.05, 'out' => 0.25],
+        'openai'    => ['label' => 'OpenAI', 'model' => 'gpt-6-luna', 'in' => 0.10, 'out' => 0.50],
         'gemini'    => ['label' => 'Google Gemini', 'model' => 'gemini-2.5-flash-lite', 'in' => 0.10, 'out' => 0.40],
         'anthropic' => ['label' => 'Anthropic Claude', 'model' => 'claude-haiku-5-5', 'in' => 0.10, 'out' => 0.50],
     ];
