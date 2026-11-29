@@ -72,6 +72,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         bzp_audit($pdo, $w['id'], $actor, 'ws_domains', null, ['domains' => $d]);
         $go('ws', 'Allowed websites saved for ' . $w['name'] . '.');
     }
+    if ($do === 'theme') {
+        $w = bz_ws($pdo, (int)($_POST['ws'] ?? 0)); if (!$w) $go('ws', 'Business not found.', 'err');
+        $t = bz_theme_clean($_POST['t'] ?? []); bz_ws_save_cfg($pdo, $w, ['theme' => $t]);
+        bzp_audit($pdo, $w['id'], $actor, 'ws_theme', null, $t);
+        $_SESSION['bzs_hq_flash'] = ['ok', 'Theme saved for ' . $w['name'] . '.']; header('Location: ' . $self . '?tab=theme&ws=' . (int)$w['id']); exit;
+    }
     if ($do === 'testers') {
         $em = []; foreach (preg_split('/[\s,]+/', strtolower((string)($_POST['testers'] ?? ''))) as $x) if (filter_var($x, FILTER_VALIDATE_EMAIL)) $em[] = $x;
         site_settings_save($pdo, ['bzs_testers' => implode(',', array_unique($em))]); bzp_audit($pdo, null, $actor, 'testers', null, ['count' => count($em)]);
@@ -105,7 +111,7 @@ code{background:#f1f3f8;padding:1px 5px;border-radius:5px;font-size:13px}.kpi{di
 @media(max-width:640px){main{padding:12px}section{padding:14px}th:nth-child(n+5),td:nth-child(n+5){display:none}}
 </style></head><body>
 <header><b>AI Receptionist</b><span class="stg">STAGING</span><a href="/business-staging/">Staging site</a><a href="/business-staging/app/">Staging app</a><a href="/admin/">H View Admin</a></header>
-<nav><?php foreach (['ai' => 'AI provider', 'pay' => 'Payments', 'ws' => 'Businesses', 'usage' => 'Usage & cost', 'audit' => 'Audit log'] as $k => $l): ?><a href="?tab=<?=$k?>" class="<?=$tab === $k ? 'on' : ''?>"><?=e($l)?></a><?php endforeach ?></nav>
+<nav><?php foreach (['ai' => 'AI provider', 'pay' => 'Payments', 'ws' => 'Businesses', 'theme' => 'Theme', 'usage' => 'Usage & cost', 'audit' => 'Audit log'] as $k => $l): ?><a href="?tab=<?=$k?>" class="<?=$tab === $k ? 'on' : ''?>"><?=e($l)?></a><?php endforeach ?></nav>
 <main>
 <?php if ($flash): ?><div class="fl <?=e($flash[0])?>"><?=e($flash[1])?></div><?php endif ?>
 
@@ -168,11 +174,40 @@ code{background:#f1f3f8;padding:1px 5px;border-radius:5px;font-size:13px}.kpi{di
 <?php elseif ($tab === 'ws'): $rows = $pdo->query('SELECT * FROM hv_bzs_ws ORDER BY id DESC LIMIT 100')->fetchAll(); ?>
 <section><h1>Businesses (staging)</h1><p class="m">Allowed websites: when set, the chat window can only be embedded on these sites (browser-enforced frame-ancestors). Empty = any site.</p>
 <table><tr><th>Business</th><th>Plan</th><th>Until</th><th>Allowed websites</th></tr>
-<?php foreach ($rows as $r): $w = bz_ws_prep($r); ?><tr><td><b><?=e($w['name'])?></b><br><span class="m">/bs/<?=e($w['slug'])?><?=$w['is_demo'] ? ' · demo' : ''?></span></td><td><?=e($w['status'] . ' · ' . $w['plan'])?></td><td><?=e((string)($w['status'] === 'active' ? $w['paid_until'] : $w['trial_until']))?></td>
+<?php foreach ($rows as $r): $w = bz_ws_prep($r); ?><tr><td><b><?=e($w['name'])?></b><br><span class="m">/bs/<?=e($w['slug'])?><?=$w['is_demo'] ? ' · demo' : ''?> · <a href="?tab=theme&amp;ws=<?=(int)$w['id']?>">Theme</a></span></td><td><?=e($w['status'] . ' · ' . $w['plan'])?></td><td><?=e((string)($w['status'] === 'active' ? $w['paid_until'] : $w['trial_until']))?></td>
 <td><form method="post" class="row" style="margin:0"><input type="hidden" name="csrf" value="<?=e($tok)?>"><input type="hidden" name="do" value="domains"><input type="hidden" name="ws" value="<?=(int)$w['id']?>"><input name="domains" value="<?=e((string)($w['cfg']['domains'] ?? ''))?>" placeholder="example.com, www.example.com" style="min-width:220px"><button class="sec">Save</button></form></td></tr><?php endforeach ?>
 <?php if (!$rows): ?><tr><td colspan="4" class="m">No businesses in staging yet.</td></tr><?php endif ?></table></section>
 <section><h2>Test accounts</h2><p class="m">Member accounts (by email) that may open the staging site without being H View admins.</p>
 <form method="post" class="row"><input type="hidden" name="csrf" value="<?=e($tok)?>"><input type="hidden" name="do" value="testers"><input name="testers" value="<?=e((string)setting_value($pdo, 'bzs_testers', ''))?>" placeholder="test@example.com" style="min-width:300px"><button class="sec">Save</button></form></section>
+
+<?php elseif ($tab === 'theme'):
+$all = $pdo->query('SELECT * FROM hv_bzs_ws ORDER BY id DESC LIMIT 100')->fetchAll(); $wid = (int)($_GET['ws'] ?? ($all[0]['id'] ?? 0)); $w = $wid ? bz_ws($pdo, $wid) : null;
+if (!$w): ?><section><h1>Theme</h1><p class="m">Create a business in staging first.</p></section><?php else:
+$R = bz_theme_resolve($w); $T = $R['theme']; $O = bz_theme_options(); $PR = bz_theme_presets(); $notes = array_unique(array_merge($R['light']['notes'], $T['mode'] !== 'light' ? $R['dark']['notes'] : [])); ?>
+<style>.th{display:grid;grid-template-columns:minmax(280px,1fr) 400px;gap:16px;align-items:start}@media(max-width:900px){.th{grid-template-columns:1fr}}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.sw label{flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 6px;cursor:pointer;font-weight:600}
+.sw input{position:absolute;opacity:0}.sw i{width:22px;height:22px;border-radius:50%;display:block}.sw label:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg label{flex-direction:row;font-weight:600;border:1px solid var(--line);border-radius:9px;padding:8px 12px;cursor:pointer}.seg input{position:absolute;opacity:0}.seg label:has(input:checked){background:#eef2ff;border-color:var(--b);color:var(--b)}
+.phone{width:380px;max-width:100%;height:660px;border:10px solid #14161f;border-radius:34px;overflow:hidden;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.18);position:sticky;top:12px}.phone iframe{width:100%;height:100%;border:0}
+.lock{display:grid;gap:4px;font-size:13px;color:var(--mut)}.lock b{color:var(--ink)}</style>
+<section><h1>Theme · <?=e($w['name'])?></h1><p class="m">Change the brand and feel freely. Readability, tap sizes, spacing and accessibility are locked, and colours that would be hard to read are corrected automatically. The preview updates as you choose.</p>
+<form method="get" class="row" style="margin:8px 0 0"><input type="hidden" name="tab" value="theme"><select name="ws" onchange="this.form.submit()"><?php foreach ($all as $x): ?><option value="<?=(int)$x['id']?>"<?=(int)$x['id'] === $wid ? ' selected' : ''?>><?=e($x['name'])?></option><?php endforeach ?></select></form></section>
+<div class="th"><section><form method="post" id="thf"><input type="hidden" name="csrf" value="<?=e($tok)?>"><input type="hidden" name="do" value="theme"><input type="hidden" name="ws" value="<?=(int)$w['id']?>">
+<h2>Colour</h2><div class="sw"><?php foreach ($PR as $k => [$lbl, $hex]): ?><label><input type="radio" name="t[preset]" value="<?=e($k)?>"<?=$T['preset'] === $k ? ' checked' : ''?>><i style="background:<?=e($hex)?>"></i><?=e($lbl)?></label><?php endforeach ?></div>
+<div class="row"><label style="flex-direction:row;align-items:center;gap:10px">Or your own brand colour <input type="color" id="brandpick" value="<?=e($T['brand'] ?: $PR[$T['preset']][1])?>"><input type="hidden" name="t[brand]" id="brand" value="<?=e($T['brand'])?>"></label><button type="button" class="sec" id="brandclear">Use preset</button></div>
+<?php foreach (['mode' => 'Appearance', 'header' => 'Header', 'radius' => 'Corners', 'density' => 'Spacing', 'font' => 'Font'] as $k => $lbl): ?><h2 style="margin-top:16px"><?=e($lbl)?></h2><div class="seg"><?php foreach ($O[$k] as $v => $l): ?><label><input type="radio" name="t[<?=$k?>]" value="<?=e($v)?>"<?=$T[$k] === $v ? ' checked' : ''?>><?=e($l)?></label><?php endforeach ?></div><?php endforeach ?>
+<div class="row" style="margin-top:18px"><button>Save theme</button><a class="m" href="/bs/<?=e($w['slug'])?>/" target="_blank" rel="noopener">Open the chat page ↗</a></div>
+<?php if ($notes): ?><p class="m" style="margin-top:12px"><b>Automatic readability fixes:</b><br><?=implode('<br>', array_map('e', $notes))?></p><?php endif ?>
+<div class="lock" style="margin-top:14px"><b>Locked for every business</b><span>Text contrast of at least 4.5:1 and controls of at least 3:1 · 44px tap targets · visible keyboard focus · reduced motion respected · no external fonts or trackers · same layout on every phone.</span></div>
+</form></section>
+<div class="phone"><iframe id="pv" title="Chat preview" src="/bs/<?=e($w['slug'])?>/?embed=1&amp;nox=1"></iframe></div></div>
+<script>(function(){var f=document.getElementById('thf'),pv=document.getElementById('pv'),base='/bs/<?=e($w['slug'])?>/?embed=1&nox=1&tp=',bp=document.getElementById('brandpick'),bh=document.getElementById('brand'),tm;
+function data(){var o={};new FormData(f).forEach(function(v,k){var m=k.match(/^t\[(\w+)\]$/);if(m)o[m[1]]=v});return o}
+function upd(){clearTimeout(tm);tm=setTimeout(function(){var j=btoa(unescape(encodeURIComponent(JSON.stringify(data())))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');pv.src=base+j},250)}
+bp.addEventListener('input',function(){bh.value=bp.value.toUpperCase();upd()});document.getElementById('brandclear').addEventListener('click',function(){bh.value='';upd()});
+f.addEventListener('change',function(e){if(e.target.name==='t[preset]'){bh.value='';var i=e.target.parentNode.querySelector('i');if(i)bp.value=rgb(i.style.background)}upd()});
+function rgb(s){var m=s.match(/\d+/g);return m?'#'+m.slice(0,3).map(function(x){return(+x).toString(16).padStart(2,'0')}).join(''):'#1e4cff'}})();</script>
+<?php endif ?>
 
 <?php elseif ($tab === 'usage'): $rows = $pdo->query("SELECT u.*, w.name wname FROM hv_bzs_usage u LEFT JOIN hv_bzs_ws w ON w.id = u.ws_id WHERE u.month = '" . $m . "' ORDER BY u.ai_cost_mp DESC, u.convos DESC")->fetchAll(); ?>
 <section><h1>Usage &amp; cost, <?=e(date('F Y'))?></h1><p class="m">A conversation counts once, when the customer sends the first message. Opening or refreshing the chat counts as an "open" only. "Legacy" is the old count (every chat window opened) kept for comparison.</p>

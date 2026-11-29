@@ -5,11 +5,13 @@
  * bz_book (wrapper), bz_rate (public.php). Originals are kept as *_legacy for reference.
  * ===================================================================== */
 require_once __DIR__ . '/ai.php';
+require_once __DIR__ . '/nie/nie.php';
+require_once __DIR__ . '/theme.php';
 
 /* ---------------------------------------------------------------- additive migration (P0-03/04/05/06) */
 function bzp_migrate(PDO $pdo){
     static $done = false; if ($done) return; $done = true;
-    if ((string)setting_value($pdo, 'bzs_p1_schema', '') === '2') return;
+    if ((string)setting_value($pdo, 'bzs_p1_schema', '') === '2') { nie_migrate($pdo); return; }
     bz_migrate($pdo);
     $cols = function ($t) use ($pdo) { return array_column($pdo->query("SHOW COLUMNS FROM $t")->fetchAll(PDO::FETCH_ASSOC), 'Field'); };
     $add = function ($t, array $defs) use ($pdo, $cols) { $have = $cols($t); foreach ($defs as $c => $d) if (!in_array($c, $have, true)) $pdo->exec("ALTER TABLE $t ADD COLUMN $c $d"); };
@@ -36,6 +38,7 @@ function bzp_migrate(PDO $pdo){
     $pdo->exec("UPDATE hv_bzs_convos c JOIN (SELECT convo_id, MIN(created_at) t FROM hv_bzs_msgs WHERE role = 'user' GROUP BY convo_id) m ON m.convo_id = c.id SET c.counted_at = m.t WHERE c.counted_at IS NULL");
     $pdo->exec("UPDATE hv_bzs_usage u SET convos = (SELECT COUNT(*) FROM hv_bzs_convos c WHERE c.ws_id = u.ws_id AND c.counted_at IS NOT NULL AND DATE_FORMAT(c.counted_at, '%Y-%m') = u.month)");
     site_settings_save($pdo, ['bzs_p1_schema' => '2']);
+    nie_migrate($pdo);
 }
 
 /* ---------------------------------------------------------------- usage (P0-04) */
@@ -170,6 +173,7 @@ function bzp_fetch($url, $maxBytes = 2000000){
         if (!$ips) throw new RuntimeException('That website address could not be found.');
         foreach ($ips as $ip) if (!bzp_ip_public($ip)) throw new RuntimeException('That address cannot be read.');
         $ip = $ips[0]; foreach ($ips as $x) if (filter_var($x, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) { $ip = $x; break; }
+        $GLOBALS['bz_net'][] = $host;
         $buf = ''; $loc = ''; $tooBig = false;
         $ch = curl_init($url);
         $opt = [CURLOPT_RETURNTRANSFER => false, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_NOSIGNAL => true,
@@ -333,22 +337,28 @@ function bz_answer(PDO $pdo, array $w, array $c, $text){
         if (empty($f['name']) && !empty($c['name'])) $f['name'] = $c['name'];
         bz_lead_upsert($pdo, $w, (int)$c['id'], $f);
     }
-    [$ok, $why] = bz_ai_allowed($pdo, $w, $c);
-    if ($ok) {
-        $GLOBALS['bzs_ai_ctx'] = ['ws' => (int)$w['id'], 'convo' => (int)$c['id']];
-        try { $r = bz_answer_ai($pdo, $w, $c, $text); unset($GLOBALS['bzs_ai_ctx']); return $r; }
-        catch (Throwable $e) { unset($GLOBALS['bzs_ai_ctx']); error_log('BZ AI: ' . $e->getMessage()); bzp_audit($pdo, $w['id'], 'system', 'ai_error', null, ['convo' => (int)$c['id'], 'error' => mb_substr($e->getMessage(), 0, 200)]); }
+    /* Mode A (default): HView native engine. Mode C: external AI only when explicitly enabled for this business. */
+    $why = 'Native engine (external AI is not enabled for this business)';
+    if ((string)($w['cfg']['ai_mode'] ?? 'native') === 'external') {
+        [$ok, $why] = bz_ai_allowed($pdo, $w, $c);
+        if ($ok) {
+            $GLOBALS['bzs_ai_ctx'] = ['ws' => (int)$w['id'], 'convo' => (int)$c['id']];
+            try { $r = bz_answer_ai($pdo, $w, $c, $text); unset($GLOBALS['bzs_ai_ctx']); return $r; }
+            catch (Throwable $e) { unset($GLOBALS['bzs_ai_ctx']); error_log('BZ AI: ' . $e->getMessage()); bzp_audit($pdo, $w['id'], 'system', 'ai_error', null, ['convo' => (int)$c['id'], 'error' => mb_substr($e->getMessage(), 0, 200)]); }
+        }
     }
-    $r = bz_answer_rules($pdo, $w, $c, $text);
-    /* rules mode: confirm the details the customer just gave, so they know they were understood */
-    if (!empty($x['phone']) && empty($r['flow'])) {
-        $bits = [];
+    try { $r = nie_reply($pdo, $w, $c, $text); }
+    catch (Throwable $e) { error_log('NIE: ' . $e->getMessage()); bzp_audit($pdo, $w['id'], 'system', 'nie_error', null, ['error' => mb_substr($e->getMessage(), 0, 200)]); $r = bz_answer_rules($pdo, $w, $c, $text); }
+    /* confirm the details the customer just gave, so they know they were understood */
+    $out = $r['nie']['outcome'] ?? '';
+    if (!empty($x['phone']) && empty($r['flow']) && $out !== 'handoff') {
+        $L = nie_reply_lang(nie_lang($text)); $bits = [];
         if (!empty($x['service'])) $bits[] = $x['service'];
         if (!empty($x['pref_date'])) $bits[] = date('D j M', strtotime($x['pref_date']));
         if (!empty($x['pref_time'])) $bits[] = preg_match('/^\d{2}:\d{2}$/', $x['pref_time']) ? bz_t12($x['pref_time']) : $x['pref_time'];
-        $ack = 'Thank you' . (!empty($c['name']) ? ', ' . $c['name'] : '') . '! We have your number ' . substr($x['phone'], 0, 5) . ' ' . substr($x['phone'], 5)
-            . ($bits ? ' and your request for ' . implode(', ', $bits) : '') . '. The team will confirm with you shortly.';
-        $r['reply'] = $ack . (trim((string)$r['reply']) !== '' ? "\n\n" . $r['reply'] : '');
+        $ack = nie_t('ack', $L, ['n' => !empty($c['name']) ? ', ' . $c['name'] : '', 'p' => substr($x['phone'], 0, 5) . ' ' . substr($x['phone'], 5),
+            'r' => $bits ? ($L === 'en' ? ' and your request for ' . implode(', ', $bits) : ' (' . implode(', ', $bits) . ')') : '']);
+        $r['reply'] = $out === 'unknown' ? $ack : $ack . (trim((string)$r['reply']) !== '' ? "\n\n" . $r['reply'] : '');
     }
     $r['ai_skipped'] = $why;
     return $r;

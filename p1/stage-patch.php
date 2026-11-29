@@ -34,6 +34,11 @@ $P = [
   ['function bz_route(PDO $pdo, array $parts){', 'function bz_route(PDO $pdo, array $parts){ bzp_migrate($pdo);'],
   ["if (\$first !== 'business-staging') return false;", "if (\$first !== 'business-staging') return false;\n    if (\$a === 'hq') { require BZ_ROOT . '/bz-stage/hq.php'; }"],
   ['if (!$w) return false; bz_view_chat(', 'if (!$w) return false; bzp_frame_policy($w); bz_view_chat('],
+  /* theme tokens + domain restriction no longer overridden by "frame-ancestors *" */
+  ['$open = bz_open_now($w); $live = bz_active($w);', '$bzTheme = bz_theme_resolve($w, bz_theme_preview_override()); $col = $bzTheme[\'brand\']; $open = bz_open_now($w); $live = bz_active($w);'],
+  ['header("Content-Security-Policy: frame-ancestors *");', 'if (empty($w[\'cfg\'][\'domains\'])) header("Content-Security-Policy: frame-ancestors *");'],
+  ["<style>:root{--bz:<?=e(\$col)?>}</style>", "<style><?=bz_theme_css(\$bzTheme)?></style>"],
+  ['AI receptionist by <b>', 'Assistant by <b>'],
   ['$conv = function ($create) use ($pdo, $w) {', '$conv = function ($create, $peek = false) use ($pdo, $w) {'],
   ["if (!\$create) bz_json(['error' => 'Please refresh the chat.'], 400);", "if (\$peek) return ['id' => 0, 'token' => '', 'ai_calls' => 0]; if (!\$create) bz_json(['error' => 'Please refresh the chat.'], 400);\n        if (!bz_rate(\$pdo, 'new:' . bz_iphash(), 30, 3600)) bz_json(['error' => 'Too many new chats from this network. Please try again later.'], 429);"],
   ["bz_use(\$pdo, \$w['id'], 'convos');", "/* P0-04: a conversation is counted on the first customer message (bzp_count_message), not when the window opens */"],

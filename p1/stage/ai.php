@@ -59,6 +59,7 @@ function bz_ai_ws_ceiling_mp(PDO $pdo, array $w){
 }
 /* may this conversation use AI right now? → [bool, reason] */
 function bz_ai_allowed(PDO $pdo, array $w, array $c){
+    if ((string)($w['cfg']['ai_mode'] ?? 'native') !== 'external') return [false, 'External AI is not enabled for this business'];
     $cfg = bz_ai_cfg($pdo);
     if ($cfg['provider'] === 'none') return [false, 'AI is off'];
     if ($cfg['paid_ok'] !== '1') return [false, 'Paid AI requests are switched off'];
@@ -115,6 +116,7 @@ function bz_ai_request($prov, $model, $key, $system, array $turns, $max, $timeou
     throw new RuntimeException('Unknown AI provider.');
 }
 function bz_http($url, array $body, array $headers, $timeout = 25){
+    $GLOBALS['bz_net'][] = (string)parse_url($url, PHP_URL_HOST);
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $headers), CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
@@ -130,6 +132,7 @@ function bz_ai_check_key($prov, $key, $model){
         'openai' => ['https://api.openai.com/v1/models', ['Authorization: Bearer ' . $key]],
         'gemini' => ['https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', ['x-goog-api-key: ' . $key]]];
     if (!isset($urls[$prov])) return ['ok' => false, 'models' => [], 'has_model' => false, 'error' => 'Choose a provider first.'];
+    $GLOBALS['bz_net'][] = (string)parse_url($urls[$prov][0], PHP_URL_HOST);
     $ch = curl_init($urls[$prov][0]);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $urls[$prov][1], CURLOPT_FOLLOWLOCATION => false]);
     $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
