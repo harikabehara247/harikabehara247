@@ -37,27 +37,37 @@ function hv_remember_issue(PDO $pdo) {
         $pdo->exec("DELETE FROM hv_admin_tokens WHERE expires_at < UTC_TIMESTAMP()");
     } catch (Throwable $e) { error_log('remember issue: ' . $e->getMessage()); }
 }
+/* why a sign-back-in did or did not happen (no secrets: cookie names and short reasons only) */
+function hv_rt_log($why) {
+    $d = dirname(__DIR__, 2) . '/hview-private'; if (!is_dir($d)) @mkdir($d, 0750, true);
+    @file_put_contents($d . '/remember.log', gmdate('Y-m-d H:i:s') . ' ' . $why . ' | cookies: ' . implode(',', array_keys($_COOKIE)) . ' | ' . substr((string)($_SERVER['REQUEST_URI'] ?? ''), 0, 60) . "\n", FILE_APPEND);
+}
 /* no session user, but a valid remember cookie: sign back in */
 function hv_remember_restore(PDO $pdo, array $config) {
     if (!empty($_SESSION['hv_user'])) return false;
-    $c = (string)($_COOKIE[HV_RT_COOKIE] ?? ''); if (!preg_match('/^([0-9a-f]{16}):([0-9a-f]{64})$/', $c, $m)) return false;
+    $c = (string)($_COOKIE[HV_RT_COOKIE] ?? '');
+    if ($c === '') { if (isset($_COOKIE['hv_admin_remember'])) hv_rt_log('no rt cookie'); return false; }
+    if (!preg_match('/^([0-9a-f]{16}):([0-9a-f]{64})$/', $c, $m)) { hv_rt_log('bad format len ' . strlen($c)); return false; }
     try {
         hv_rt_install($pdo);
         $q = $pdo->prepare('SELECT * FROM hv_admin_tokens WHERE selector=? LIMIT 1'); $q->execute([$m[1]]); $t = $q->fetch(PDO::FETCH_ASSOC);
-        if (!$t || !hash_equals($t['vhash'], hash('sha256', $m[2])) || strtotime($t['expires_at'] . ' UTC') < time()) { hv_remember_clear($pdo); return false; }
+        if (!$t) { hv_rt_log('token not found'); hv_remember_clear($pdo); return false; }
+        if (!hash_equals($t['vhash'], hash('sha256', $m[2]))) { hv_rt_log('validator mismatch'); hv_remember_clear($pdo); return false; }
+        if (strtotime($t['expires_at'] . ' UTC') < time()) { hv_rt_log('expired'); hv_remember_clear($pdo); return false; }
         if ((int)$t['user_id'] === 0) {
-            if (!isset($config['admin_user']) || !hash_equals((string)$config['admin_user'], (string)$t['user_login'])) { hv_remember_clear($pdo); return false; }
+            if (!isset($config['admin_user']) || !hash_equals((string)$config['admin_user'], (string)$t['user_login'])) { hv_rt_log('config admin changed'); hv_remember_clear($pdo); return false; }
             $user = ['id' => 0, 'name' => function_exists('setting_value') ? setting_value($pdo, 'admin_display_name', 'Administrator') : 'Administrator', 'email' => $t['user_login'], 'role' => 'admin'];
         } else {
             $q = $pdo->prepare("SELECT * FROM hv_users WHERE id=? AND status='active' LIMIT 1"); $q->execute([(int)$t['user_id']]); $row = $q->fetch(PDO::FETCH_ASSOC);
-            if (!$row) { hv_remember_clear($pdo); return false; }
+            if (!$row) { hv_rt_log('user not active'); hv_remember_clear($pdo); return false; }
             $user = ['id' => (int)$row['id'], 'name' => $row['name'], 'email' => $row['email'], 'role' => $row['role']];
         }
         session_regenerate_id(true);
         $_SESSION['admin'] = true; $_SESSION['hv_user'] = $user; $_SESSION['hv_remember'] = strtotime($t['expires_at'] . ' UTC');
         $pdo->prepare('UPDATE hv_admin_tokens SET last_used=? WHERE id=?')->execute([gmdate('Y-m-d H:i:s'), $t['id']]);
+        hv_rt_log('signed back in, user ' . (int)$user['id']);
         return true;
-    } catch (Throwable $e) { error_log('remember restore: ' . $e->getMessage()); return false; }
+    } catch (Throwable $e) { hv_rt_log('error ' . substr($e->getMessage(), 0, 120)); return false; }
 }
 /* sign out on this device */
 function hv_remember_clear(PDO $pdo) {
