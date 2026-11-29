@@ -187,7 +187,7 @@ function nie_search(array $ix, array $a, $kinds = ['faq', 'service', 'doc'], $li
         foreach ($d['qgrams'] as $i => $g) { $dice = max($dice, nie_dice($a['grams'], $g)); if ($d['qnorm'][$i] === $a['canon']) $exact = true; }
         if (!$hit && $dice < 0.45) continue;
         $conf = $exact ? 1.0 : min(1.0, max(0.65 * $r + 0.35 * $dice, $dice >= 0.8 ? $dice : 0));
-        $res[] = [$d, round($conf, 3), ['bm25' => round($s, 3), 'r' => round($r, 3), 'dice' => round($dice, 3), 'exact' => $exact]];
+        $res[] = [$d, round($conf, 3), ['bm25' => round($s, 3), 'r' => round($r, 3), 'dice' => round($dice, 3), 'exact' => $exact, 'cov' => $q ? round($hit / count($q), 3) : 0]];
     }
     usort($res, function ($x, $y) { return $y[1] <=> $x[1]; });
     return array_slice($res, 0, $limit);
@@ -324,7 +324,7 @@ function nie_reply(PDO $pdo, array $w, array $c, $text){
     }
     /* 6. knowledge answer, clarification or small talk */
     $tAns = NIE_T_ANSWER + ($a['unknown'] ? 0.15 : 0);   /* words the business never uses → need more certainty */
-    if ($top && $top[1] >= $tAns && ($top[2]['r'] >= 0.4 || $top[2]['dice'] >= 0.8 || $top[2]['exact']) && (!isset($hits[1]) || $top[1] - $hits[1][1] >= 0.08 || trim($hits[1][0]['body']) === trim($top[0]['body']))) {
+    if ($top && $top[1] >= $tAns && (($top[2]['r'] >= 0.4 && $top[2]['cov'] >= 0.6) || $top[2]['dice'] >= 0.8 || $top[2]['exact']) && (!isset($hits[1]) || $top[1] - $hits[1][1] >= 0.08 || trim($hits[1][0]['body']) === trim($top[0]['body']))) {
         return $done(['reply' => trim($top[0]['body']), 'buttons' => $btnStd], 'answered', $top[0]['ref'], $top[1], ['svc' => $sid, 'pending' => null]);
     }
     if (isset($C['greeting']) || mb_strlen($a['norm']) < 3) return $done(['reply' => !empty($w['cfg']['greeting']) && $L === 'en' ? $w['cfg']['greeting'] : nie_t('greeting', $L, ['b' => $w['name']]), 'buttons' => $btnStd], 'smalltalk');
