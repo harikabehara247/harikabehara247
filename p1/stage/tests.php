@@ -138,7 +138,8 @@ $c5 = $newConvo($A); $u3 = bz_usage($pdo, $A);
 $r = bz_answer($pdo, $wA, $c5, "Hi I'm Neha, 9123456780, want a haircut tomorrow 4pm");
 $L = $pdo->query('SELECT * FROM hv_bzs_leads WHERE ws_id = ' . $A . " AND phone = '9123456780'")->fetch();
 $T('Rules mode: lead saved with name, phone, service, date and time', $L && $L['name'] === 'Neha' && $L['service'] === 'Haircut (men)' && $L['pref_date'] === $tm && $L['pref_time'] === '16:00', json_encode($L ? array_intersect_key($L, array_flip(['name', 'phone', 'service', 'pref_date', 'pref_time', 'stage'])) : null));
-$T('Rules mode reply produced (AI skipped: ' . ($r['ai_skipped'] ?? '') . ')', ($r['engine'] ?? '') === 'rules' && trim((string)$r['reply']) !== '');
+$T('Rules mode reply confirms the details (AI skipped: ' . ($r['ai_skipped'] ?? '') . ')', ($r['engine'] ?? '') === 'rules' && strpos((string)$r['reply'], 'Thank you, Neha! We have your number 91234 56780 and your request for Haircut (men)') === 0, mb_substr((string)$r['reply'], 0, 120));
+$T('Typed capitals kept (McDonald)', bzp_clean_name('Ronald McDonald') === 'Ronald McDonald' && bzp_clean_name('priya') === 'Priya');
 $T('Lead counter +1', (int)bz_usage($pdo, $A)['leads'] === (int)$u3['leads'] + 1);
 
 /* ------------------------------------------------ P0-01 AI configuration (no paid calls) */

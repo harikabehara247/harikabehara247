@@ -212,7 +212,8 @@ function bzp_clean_name($s){
         'asking', 'trying', 'want', 'wanting', 'need', 'the', 'a', 'an', 'at', 'in', 'on', 'very', 'so', 'just', 'also', 'and', 'busy', 'new', 'sorry', 'thinking', 'going', 'happy', 'sure', 'hai', 'he', 'h'];
     $out = []; foreach ($words as $x) { if (in_array(mb_strtolower($x), $stop, true)) break; $out[] = $x; if (count($out) >= 3) break; }
     if (!$out || mb_strlen(implode(' ', $out)) < 2) return '';
-    return mb_convert_case(implode(' ', $out), MB_CASE_TITLE, 'UTF-8');
+    $n = implode(' ', $out);
+    return $n === mb_strtolower($n) ? mb_convert_case($n, MB_CASE_TITLE, 'UTF-8') : $n;   /* keep the customer's own capitals (McDonald, D'Souza) */
 }
 /* → ['name','phone','email','pref_date','pref_time','service_id','service'] (only the fields found) */
 function bzp_extract($text, array $services = [], $now = null){
@@ -283,6 +284,7 @@ function bz_lead_upsert(PDO $pdo, array $w, $convoId, array $f){
     $pt = mb_substr(preg_replace('/[^\p{L}\p{N}: ]/u', '', (string)($f['pref_time'] ?? '')), 0, 20);
     $svc = ''; if (!empty($f['service_id'])) { $s = bz_service($pdo, $w['id'], (int)$f['service_id']); if ($s) $svc = mb_substr((string)$s['title'], 0, 200); }
     if ($svc === '' && !empty($f['service'])) $svc = mb_substr(trim((string)$f['service']), 0, 200);
+    if ($svc === '' && ($f['stage'] ?? '') === 'booked' && $need !== '') $svc = mb_substr($need, 0, 200);   /* bookings pass the service title as the need */
     $value = isset($f['value']) && $f['value'] !== '' && $f['value'] !== null && is_numeric($f['value']) ? max(0, (int)$f['value']) : null;
     $row = null;
     if ($phone) { $q = $pdo->prepare("SELECT * FROM hv_bzs_leads WHERE ws_id = ? AND phone = ? AND stage NOT IN ('won','lost') ORDER BY id DESC LIMIT 1"); $q->execute([(int)$w['id'], $phone]); $row = $q->fetch() ?: null; }
@@ -338,6 +340,16 @@ function bz_answer(PDO $pdo, array $w, array $c, $text){
         catch (Throwable $e) { unset($GLOBALS['bzs_ai_ctx']); error_log('BZ AI: ' . $e->getMessage()); bzp_audit($pdo, $w['id'], 'system', 'ai_error', null, ['convo' => (int)$c['id'], 'error' => mb_substr($e->getMessage(), 0, 200)]); }
     }
     $r = bz_answer_rules($pdo, $w, $c, $text);
+    /* rules mode: confirm the details the customer just gave, so they know they were understood */
+    if (!empty($x['phone']) && empty($r['flow'])) {
+        $bits = [];
+        if (!empty($x['service'])) $bits[] = $x['service'];
+        if (!empty($x['pref_date'])) $bits[] = date('D j M', strtotime($x['pref_date']));
+        if (!empty($x['pref_time'])) $bits[] = preg_match('/^\d{2}:\d{2}$/', $x['pref_time']) ? bz_t12($x['pref_time']) : $x['pref_time'];
+        $ack = 'Thank you' . (!empty($c['name']) ? ', ' . $c['name'] : '') . '! We have your number ' . substr($x['phone'], 0, 5) . ' ' . substr($x['phone'], 5)
+            . ($bits ? ' and your request for ' . implode(', ', $bits) : '') . '. The team will confirm with you shortly.';
+        $r['reply'] = $ack . (trim((string)$r['reply']) !== '' ? "\n\n" . $r['reply'] : '');
+    }
     $r['ai_skipped'] = $why;
     return $r;
 }
