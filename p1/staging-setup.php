@@ -37,6 +37,8 @@ if (!$ok && !empty($_COOKIE['hvm']) && is_file($root . '/ac-core/lib.php')) {
     if ($m && in_array(strtolower((string)($m['email'] ?? '')), $testers, true)) $ok = true;
 }
 $path = trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/'); $parts = $path === '' ? [] : explode('/', $path);
+/* the chat API and widget script are called without cookies (as on a client's website); they only reach staging test data and are rate-limited */
+if (preg_match('#^business-staging/(api/[a-z]+|w\.js)$#', $path)) $ok = true;
 if (!$ok) {
     /* the sign-in pages must stay reachable so a tester can sign in */
     http_response_code(404); header('Content-Type: text/html; charset=utf-8');
