@@ -85,6 +85,26 @@ foreach ($cases as [$cat, $q, $exp]) {
     elseif (!$ok) $misses[] = "$q → $o (" . ($r['nie']['conf'] ?? '') . ')';
     $T("[$cat] $q", $ok, "$o " . ($r['nie']['ref'] ?? '') . ' c=' . ($r['nie']['conf'] ?? '-') . ' lang=' . $r['nie']['lang'] . ($r['nie']['fixed'] ? ' fixed=' . json_encode($r['nie']['fixed'], JSON_UNESCAPED_UNICODE) : '') . ' · ' . mb_substr(str_replace("\n", ' / ', $r['reply']), 0, 70));
 }
+/* ---------------- HELD-OUT questions: written after tuning, never used to tune. Reported, not pass/fail. */
+$held = [
+ ['en', 'is there a place to park my bike', 'f:parking'], ['en', 'do you take cash', 'f:payment'], ['en', 'how much does bridal makeup cost', 's:Bridal makeup'], ['en', "what's the charge for beard trim", 's:Beard trim'],
+ ['en', 'when do you close today', 'hours'], ['en', 'how do i reach you', 'location'], ['en', 'can my 6 year old get a haircut here', 'f:kids'], ['en', 'do you use good quality products', 'f:products'],
+ ['en', 'is home visit possible', 'f:home'], ['en', "i'd like to schedule a facial", 'book'], ['en', 'pedicure rate?', 's:Pedicure'], ['en', 'do you have any deals', 'f:offers'],
+ ['typo', 'manicur price', 's:Manicure'], ['typo', 'parkin avalable?', 'f:parking'], ['typo', 'adress pls', 'location'],
+ ['hinglish', 'manicure kitne ka hai', 's:Manicure'], ['hinglish', 'dadhi trim ka kya rate hai', 's:Beard trim'], ['hinglish', 'card chalega kya', 'f:payment'], ['hinglish', 'kitne baje khulte ho', 'hours'],
+ ['hi', 'पेडीक्योर कितने का है', 's:Pedicure'], ['hi', 'क्या आप घर आते हैं', 'f:home'], ['hi', 'ऑफर क्या है', 'f:offers'],
+ ['te', 'గడ్డం ట్రిమ్ ధర', 's:Beard trim'], ['te', 'మీరు ఎన్ని గంటలకు తెరుస్తారు', 'hours'], ['te', 'హెయిర్ స్పా ఎంత', 's:Hair Spa'],
+ ['unknown', 'do you sell shampoo bottles', 'unknown'], ['unknown', 'can I bring my dog', 'unknown'], ['unknown', 'do you do laser hair removal', 'unknown'], ['unknown', 'is there an atm nearby', 'unknown'],
+ ['unknown', 'आप कोचिंग क्लास देते हो', 'unknown'], ['unknown', 'మీ దగ్గర జిమ్ ఉందా', 'unknown'],
+];
+$hstats = []; $hfalse = []; $hmiss = [];
+foreach ($held as [$cat, $q, $exp]) {
+    $r = nie_reply($pdo, $wA, $conv($A), $q); $ok = $grade($exp, $r); $o = $r['nie']['outcome'];
+    $hstats[$cat]['n'] = ($hstats[$cat]['n'] ?? 0) + 1; $hstats[$cat]['ok'] = ($hstats[$cat]['ok'] ?? 0) + ($ok ? 1 : 0);
+    $line = "$q → $o " . ($r['nie']['ref'] ?? '') . ' (' . ($r['nie']['conf'] ?? '') . ') · ' . mb_substr(str_replace("\n", ' / ', $r['reply']), 0, 60);
+    if (!$ok && in_array($o, ['answered', 'structured'], true)) $hfalse[] = $line; elseif (!$ok) $hmiss[] = $line;
+}
+
 /* ---------------- multi-turn context */
 $sec = 'context';
 $c = $conv($A); nie_reply($pdo, $wA, $c, 'how much is hair spa'); $r = nie_reply($pdo, $wA, $fresh($c), 'how long does it take');
@@ -158,6 +178,11 @@ printf("ALL       %2d/%2d  %5.1f%%\n", $okt, $tot, 100 * $okt / $tot);
 echo 'False matches (confident wrong answers): ' . count($falseMatch) . "\n"; foreach ($falseMatch as $f) echo "  ✗ $f\n";
 echo 'Safe misses (asked to clarify or passed to team instead): ' . count($misses) . "\n"; foreach ($misses as $f) echo "  · $f\n";
 printf("Latency per message: avg %.1f ms, p95 %.1f ms, max %.1f ms · peak memory %.1f MB\n", array_sum($times) / $n, $p95, max($times), memory_get_peak_usage(true) / 1048576);
+echo "\n== HELD-OUT accuracy (unseen questions, not tuned) ==\n"; $ht = 0; $ho = 0;
+foreach ($hstats as $k => $s) { printf("%-9s %2d/%2d  %5.1f%%\n", $k, $s['ok'], $s['n'], 100 * $s['ok'] / $s['n']); $ht += $s['n']; $ho += $s['ok']; }
+printf("ALL       %2d/%2d  %5.1f%%\n", $ho, $ht, 100 * $ho / $ht);
+echo 'Held-out false matches: ' . count($hfalse) . "\n"; foreach ($hfalse as $f) echo "  ✗ $f\n";
+echo 'Held-out safe misses: ' . count($hmiss) . "\n"; foreach ($hmiss as $f) echo "  · $f\n";
 echo "\n$pass passed, " . (count($R) - $pass) . " failed, " . count($R) . " checks. Test businesses removed.\n";
 $dir = dirname(getcwd()) . '/hview-private/backups/p1-20261129';
-if (is_dir($dir)) file_put_contents("$dir/nie-tests-" . date('Ymd-His') . '.json', json_encode(['at' => date('c'), 'stats' => $stats, 'false' => $falseMatch, 'misses' => $misses, 'avg_ms' => array_sum($times) / $n, 'p95_ms' => $p95, 'mem_mb' => memory_get_peak_usage(true) / 1048576, 'results' => $R], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+if (is_dir($dir)) file_put_contents("$dir/nie-tests-" . date('Ymd-His') . '.json', json_encode(['at' => date('c'), 'stats' => $stats, 'false' => $falseMatch, 'misses' => $misses, 'held' => $hstats, 'held_false' => $hfalse, 'held_miss' => $hmiss, 'avg_ms' => array_sum($times) / $n, 'p95_ms' => $p95, 'mem_mb' => memory_get_peak_usage(true) / 1048576, 'results' => $R], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
