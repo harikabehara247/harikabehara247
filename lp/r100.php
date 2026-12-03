@@ -11,14 +11,14 @@ $P = [
  'index.php' => [["lp/api/(?:ev|lead)|lp/dashboard)/?\$#'", "lp/api/(?:ev|lead|tok)|lp/dashboard)/?\$#' /* r100 */"]],
  'admin-core/bootstrap.php' => [
    ["'leads-funnel', 'insights']; }", "'leads-funnel', 'insights', 'landing-pages']; } /* r100 */"],
-   ["'bf-tracker' => ['admin','marketing'],", "'bf-tracker' => ['admin','marketing'],\n'landing-pages' => ['admin','marketing'], /* r100 */"]],
+   ['re:/(\'bf-tracker\'\s*=>\s*\[\'admin\',\s*\'marketing\'\],)/', "\$1\n    'landing-pages' => ['admin','marketing'], /* r100 */"]],
  'admin-core/layout.php' => [["'Content' => [", "'Services' => [ /* r100 */\n['landing-pages', 'Landing pages', 'chart', \$count(\"SELECT COUNT(*) FROM hv_lp_leads WHERE status='new'\") ?: null],\n],\n'Content' => ["]],
  'admin-core/modules/dashboard.php' => [["<div class=\"adm-grid adm-grid-2-1\">", "<?php if (is_file(HV_ROOT . '/lp-core/admin.php')) { require_once HV_ROOT . '/lp-core/admin.php'; lp_admin_widget(\$pdo); } /* r100 */ ?>\n<div class=\"adm-grid adm-grid-2-1\">"]],
  'app.php' => [["try { echo wa_widget(\$pdo); } catch (Throwable \$e) {} } ?>", "try { echo wa_widget(\$pdo); } catch (Throwable \$e) {} } ?><?php if (is_file(__DIR__ . '/lp-core/promo.php')) { require_once __DIR__ . '/lp-core/promo.php'; try { echo lp_promo_tag(\$pdo); } catch (Throwable \$e) {} } /* r100 */ ?>"]],
 ];
 $out = []; $bad = [];
 foreach ($P as $f => $list) { $s = file_get_contents($f); if (strpos($s, 'r100') !== false) { $bad[] = "$f already patched"; continue; }
-    foreach ($list as [$a, $b]) { $c = substr_count($s, $a); if ($c !== 1) { $bad[] = "$f: found $c: " . substr($a, 0, 70); continue; } $s = str_replace($a, $b, $s); } $out[$f] = $s; }
+    foreach ($list as [$a, $b]) { if (strpos($a, 're:') === 0) { $c = preg_match_all(substr($a, 3), $s); if ($c !== 1) { $bad[] = "$f: regex found $c"; continue; } $s = preg_replace(substr($a, 3), $b, $s, 1); continue; } $c = substr_count($s, $a); if ($c !== 1) { $bad[] = "$f: found $c: " . substr($a, 0, 70); continue; } $s = str_replace($a, $b, $s); } $out[$f] = $s; }
 if ($bad) exit("NOT APPLIED\n" . implode("\n", $bad) . "\n");
 if ($dry) exit("dry run OK: " . implode(', ', array_keys($out)) . "\n");
 foreach ($out as $f => $s) { copy($f, "$B/" . str_replace('/', '__', $f)); file_put_contents($f, $s); }
