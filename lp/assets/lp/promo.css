@@ -200,3 +200,6 @@
 @media (prefers-reduced-motion:reduce){
  .hvp,.hvp *,.hvp-ad,.hvp-ad *{animation:none!important;transition:none!important}
 }
+/* r105b: keep the site theme from changing pop-up headings and fields */
+.hvp h3,.hvp-ad .hvp-ad-copy>b{text-transform:none!important}
+.hvp .hvp-form input:focus{outline:0!important;border-color:#1e4cff!important;box-shadow:0 0 0 4px rgba(30,76,255,.12)!important}
