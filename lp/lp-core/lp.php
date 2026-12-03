@@ -154,7 +154,7 @@ function lp_render(PDO $pdo, array $S){
       </div>
       <p class="lp-trust" data-r><?=lp_icon('shield')?> Free consultation · Written quote before work starts · Mon–Sat, 10 am–7 pm</p>
     </div>
-    <div class="lp-hero-art" data-r aria-hidden="true"><span class="lp-orbit"></span><?=lp_mock($S['mock'])?><?php foreach (lp_floats($k) as $i => $fl): ?><span class="lp-float lp-float-<?=$i?>"><?=e($fl)?></span><?php endforeach ?></div>
+    <div class="lp-hero-art" data-r aria-hidden="true"><span class="lp-orbit"></span><?=lp_mock($S['mock'])?><?php foreach (lp_floats($k) as $i => $fl): ?><span class="lp-tag lp-tag-<?=$i?>"><?=e($fl)?></span><?php endforeach ?></div>
   </div>
   <div class="lp-marquee" aria-label="Industries we build for"><div class="lp-marquee-in"><?php for ($r = 0; $r < 2; $r++) foreach ($S['industries'] as $ind): ?><span><?=e($ind)?></span><?php endforeach ?></div></div>
 </section>
@@ -231,7 +231,7 @@ function lp_render(PDO $pdo, array $S){
 }
 
 function lp_floats($k){
-    $m = ['web' => ['📩 New enquiry on WhatsApp', '📱 Mobile-first design', '🔍 SEO-ready pages'], 'crm' => ['🔔 Follow-up due today', '🏆 Deal won', '📊 Pipeline updated'], 'erp' => ['🧾 GST invoice ready', '📦 Low-stock alert', '💰 Payment received']];
+    $m = ['web' => ['⚡ Speed-optimised', '📱 Mobile-first design', '🔍 SEO-ready pages'], 'crm' => ['🔔 Follow-up due today', '🏆 Deal won', '📊 Pipeline updated'], 'erp' => ['🧾 GST invoice ready', '📦 Low-stock alert', '💰 Payment received']];
     return $m[$k] ?? [];
 }
 function lp_icon($n){
