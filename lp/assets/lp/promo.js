@@ -25,7 +25,7 @@
   function topic() {
     var t = ((d.title || '') + ' ' + ((d.querySelector('meta[name=keywords]') || {}).content || '') + ' ' + ((d.querySelector('meta[property="article:section"]') || {}).content || '') + ' ' + ((d.querySelector('h1') || {}).textContent || '')).toLowerCase();
     if (/\bgst\b|invoice|billing|accounting|tally|inventory|stock|\berp\b|tax|payroll|bookkeep|retail|wholesale|distribut|pharma|restaurant/.test(t)) return 'erp';
-    if (/\bcrm\b|sales|lead|customer|follow.?up|client|marketing|real estate|clinic|coaching|institute|insurance|agency/.test(t)) return 'crm';
+    if (/\bcrm\b|\bsales\b|\bleads?\b|customer|follow.?up|client|marketing|real estate|clinic|coaching|institute|insurance|agency/.test(t)) return 'crm';
     return 'web';
   }
   var css = false; function loadCss(cb) { if (css) return cb(); css = true; var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = C.css; l.onload = function () { cb(); }; l.onerror = function () { cb(); }; d.head.appendChild(l); }
@@ -43,7 +43,8 @@
   /* ---------- show / close */
   var shown = false, box = null, back = null, lastFocus = null, tok = null, tokAt = 0;
   function snoozed() { var u = +(ls('hvp_snooze') || 0); return Date.now() < u || ss('hvp_shown') === '1'; }
-  function busy() { var m = d.querySelector('[aria-modal="true"]:not([hidden])'); if (m && m.offsetParent !== null && !m.closest('.hvp')) return true; if (/hidden/.test(getComputedStyle(d.body).overflow)) return true; var a = d.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('.hvp')); }
+  function seen(m) { if (m.closest('.hvp') || m.hidden) return false; var r = m.getBoundingClientRect(), cs = getComputedStyle(m); return r.width > 40 && r.height > 40 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > .1; }
+  function busy() { if ([].some.call(d.querySelectorAll('[aria-modal="true"],dialog[open]'), seen)) return true; if (/^hidden/.test(getComputedStyle(d.body).overflowY) || /^hidden/.test(getComputedStyle(d.documentElement).overflowY)) return true; var a = d.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('.hvp')); }
   function getTok() { tokAt = Date.now(); return fetch('/lp/api/tok', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { tok = j; return j; }).catch(function () { return null; }); }
   function close(why) {
     if (!box) return; send(box.getAttribute('data-k'), 'pop_close', kind); if (why !== 'lead') ls('hvp_snooze', Date.now() + 2 * 864e5);
