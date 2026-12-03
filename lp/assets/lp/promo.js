@@ -41,7 +41,7 @@
   }
 
   /* ---------- show / close */
-  var shown = false, box = null, back = null, lastFocus = null, tok = null, tokAt = 0;
+  var hid = [], shown = false, box = null, back = null, lastFocus = null, tok = null, tokAt = 0;
   function snoozed() { var u = +(ls('hvp_snooze') || 0); return Date.now() < u || ss('hvp_shown') === '1'; }
   function seen(m) { if (m.closest('.hvp') || m.hidden) return false; var r = m.getBoundingClientRect(), cs = getComputedStyle(m); return r.width > 40 && r.height > 40 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > .1; }
   function busy() { if ([].some.call(d.querySelectorAll('[aria-modal="true"],dialog[open]'), seen)) return true; if (/^hidden/.test(getComputedStyle(d.body).overflowY) || /^hidden/.test(getComputedStyle(d.documentElement).overflowY)) return true; var a = d.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('.hvp')); }
@@ -49,7 +49,7 @@
   function close(why) {
     if (!box) return; send(box.getAttribute('data-k'), 'pop_close', kind); if (why !== 'lead') ls('hvp_snooze', Date.now() + 2 * 864e5);
     box.classList.remove('is-in'); if (back) back.classList.remove('is-in'); var b = box, bk = back; box = null; back = null;
-    setTimeout(function () { b.remove(); if (bk) bk.remove(); }, RM ? 0 : 320); d.removeEventListener('keydown', onKey); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
+    setTimeout(function () { b.remove(); if (bk) bk.remove(); }, RM ? 0 : 320); hid.forEach(function (n) { n.style.visibility = ''; }); hid = []; d.removeEventListener('keydown', onKey); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
   }
   function onKey(e) { if (e.key === 'Escape') close('esc'); if (e.key === 'Tab' && box && box.getAttribute('aria-modal') === 'true') { var f = [].slice.call(box.querySelectorAll('a[href],button,input:not([tabindex="-1"]),select')).filter(function (x) { return x.offsetParent !== null; }); if (!f.length) return; var a = f[0], z = f[f.length - 1]; if (e.shiftKey && d.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && d.activeElement === z) { e.preventDefault(); a.focus(); } } }
   function wire(k0) {
@@ -112,6 +112,7 @@
           + '<ul class="hvp-pts" data-pts>' + C.svcs[k].pts.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' + form(k, kind) + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See full details →</a></div>';
         d.body.appendChild(back);
       }
+      hid = [].filter.call(d.querySelectorAll('.hva-nudge.is-on'), seen); hid.forEach(function (n) { n.style.visibility = 'hidden'; });
       d.body.appendChild(box); wire(k); send(k, 'pop_view', kind);
       requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add('is-in'); if (back) back.classList.add('is-in'); if (kind === 'page') { var i = box.querySelector('input[name=name]'); if (i && W.innerWidth > 720) i.focus({ preventScroll: true }); } }); });
     });

@@ -134,3 +134,4 @@
 .hvp input{margin:0!important;max-width:none!important}
 .hvp-blog{right:96px}
 @media (max-width:720px){.hvp-blog{right:8px}}
+.hvp{padding:0!important;height:auto!important;min-height:0!important}
