@@ -136,3 +136,15 @@
     if (bar) bar.style.width = (held ? 100 : Math.min(100, t / DUR * 100)) + '%';
     requestAnimationFrame(loop); })(0);
 })();
+
+/* r104: horizontal journey timeline fills step by step when it scrolls into view */
+(function () {
+  var d = document, W = window, RM = W.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  [].forEach.call(d.querySelectorAll('[data-htl]'), function (tl) {
+    var li = [].slice.call(tl.children), n = li.length;
+    function play() { li.forEach(function (x, i) { setTimeout(function () { x.classList.add('is-active'); tl.style.setProperty('--fill', n > 1 ? i / (n - 1) : 1); }, RM ? 0 : 350 + i * 450); }); }
+    tl.style.setProperty('--fill', 0);
+    if (RM || !('IntersectionObserver' in W)) return play();
+    var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { play(); io.disconnect(); } }, { threshold: .45 }); io.observe(tl);
+  });
+})();
