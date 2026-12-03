@@ -129,8 +129,9 @@
 
   /* ---------- poster banner inside articles */
   if (kind === 'blog' && on.inart) (function () {
-    var cands = [].slice.call(d.querySelectorAll('.article-body,.post-body,.entry-content,.post-content,.hv-article-body,.article-content,.hv-prose,.prose,article'));
-    var best = null, n = 0; cands.forEach(function (c) { var m = [].filter.call(c.children, function (x) { return x.tagName === 'P' && x.textContent.trim().length > 40; }).length; if (m > n) { n = m; best = c; } });
+    var best = d.querySelector('.hva-body'), n = 0, cnt = new Map();
+    [].forEach.call(d.querySelectorAll('p'), function (p) { if (p.textContent.trim().length > 40 && !p.closest('.hvp,header,footer,nav,aside')) { var k = p.parentElement; cnt.set(k, (cnt.get(k) || 0) + 1); } });
+    if (best && cnt.get(best)) n = cnt.get(best); else cnt.forEach(function (v, k) { if (v > n) { n = v; best = k; } });
     if (!best || n < 6) return;
     var ps = [].filter.call(best.children, function (x) { return x.tagName === 'P' && x.textContent.trim().length > 40; }), at = ps[3];
     var k = topic(), s = C.svcs[k];
