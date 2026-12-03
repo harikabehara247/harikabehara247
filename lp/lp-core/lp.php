@@ -17,7 +17,7 @@ function lp_route(PDO $pdo, $path){
     }
     if (preg_match('#^(website|crm|erp)-development$#', $p)) {
         if (substr((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), -1) !== '/') { header('Location: /' . $p . '/' . (($qs = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY)) !== '' ? '?' . $qs : ''), true, 301); exit; }
-        lp_migrate($pdo); lp_render($pdo, lp_by_slug($p)); exit;
+        lp_migrate($pdo); $S = lp_by_slug($p); require_once __DIR__ . '/web2.php'; $pg = lp2_pick($pdo, $S); if ($pg) lp2_render($pdo, $S, $pg); else lp_render($pdo, $S); exit; /* r101 */
     }
     if ($p === 'lp/api/ev') { lp_migrate($pdo); lp_api_ev($pdo); exit; }
     if ($p === 'lp/api/lead') { lp_migrate($pdo); lp_api_lead($pdo); exit; }
