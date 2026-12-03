@@ -156,7 +156,11 @@ function lp_admin_page(PDO $pdo){
     }
     $X = lp_stats($pdo, $from, null, $svcF); $T = $X['T']; $F = $X['F'];
     adm_head($pdo, 'landing-pages', 'Landing pages');
+    $wpId = (int)($pdo->query("SELECT id FROM hv_pages WHERE slug='website-development' LIMIT 1")->fetchColumn() ?: 0);
     adm_page_head('Landing pages', 'Website, CRM and ERP pages: visits, clicks, pop-ups, leads and ad spend in one place.', [
+        $wpId ? '<a class="adm-btn adm-btn-primary" href="' . e(adm_url('pages', ['a' => 'edit', 'id' => $wpId])) . '">Edit website page</a>' : '',
+        '<a class="adm-btn adm-btn-ghost" href="' . e(adm_url('developer', ['file' => 'assets/lp/lp2.css'])) . '">Edit design (CSS)</a>',
+        '<a class="adm-btn adm-btn-ghost" href="' . e(adm_url('developer', ['file' => 'lp-core/web2.php'])) . '">Edit header &amp; footer</a>',
         '<a class="adm-btn adm-btn-ghost" href="/website-development/" target="_blank" rel="noopener">Website ↗</a>', '<a class="adm-btn adm-btn-ghost" href="/crm-development/" target="_blank" rel="noopener">CRM ↗</a>', '<a class="adm-btn adm-btn-ghost" href="/erp-development/" target="_blank" rel="noopener">ERP ↗</a>']);
     echo lp_admin_css();
     $tabs = ['overview' => 'Overview', 'leads' => 'Leads' . ($X['new'] ? ' (' . $X['new'] . ' new)' : ''), 'popups' => 'Pop-ups & banners', 'spend' => 'Ad spend & CPC', 'questions' => 'Assistant questions', 'links' => 'Links for ads & reels'];

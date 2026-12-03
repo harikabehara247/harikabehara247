@@ -123,6 +123,7 @@ function lp2_render(PDO $pdo, array $S, array $page){
   <div class="w2-progress" data-w2-progress aria-hidden="true"></div>
 </header>
 <main id="main">
+<div class="w2-bg" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><i class="g5"></i><i class="g6"></i><i class="g7"></i><i class="r1"></i><i class="r2"></i><i class="r3"></i><i class="d1"></i><i class="d2"></i><i class="d3"></i></div>
 <?=$page['content']?>
 
 </main>
