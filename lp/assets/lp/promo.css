@@ -40,7 +40,7 @@
 .hvp-blog [data-art]{position:absolute;right:18px;top:16px;z-index:2}
 
 /* interactive: celebration card */
-.hvp-ix{left:22px;bottom:22px;width:380px;max-width:calc(100vw - 24px);transform:translateY(40px) rotate(-1.5deg);background:linear-gradient(180deg,#fff 0,#fdf6fa 100%)}
+.hvp-ix{right:96px;bottom:22px;width:380px;max-width:calc(100vw - 24px);transform:translateY(40px) rotate(-1.5deg);background:linear-gradient(180deg,#fff 0,#fdf6fa 100%)}
 .hvp-ix::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,var(--hb),var(--hv),var(--hp),var(--hb));background-size:200% 100%;animation:hvp-slide 4s linear infinite}
 @keyframes hvp-slide{to{background-position:200% 0}}
 .hvp-ix .hvp-x{background:#f2f4f7;box-shadow:none}
@@ -135,3 +135,4 @@
 .hvp-blog{right:96px}
 @media (max-width:720px){.hvp-blog{right:8px}}
 .hvp{padding:0!important;height:auto!important;min-height:0!important}
+@media (max-width:720px){.hvp-ix{right:8px}}
