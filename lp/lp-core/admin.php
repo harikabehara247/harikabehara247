@@ -133,7 +133,7 @@ function lp_admin_page(PDO $pdo){
     lp_migrate($pdo);
     $S = lp_services(); $c = lp_colors();
     $tab = preg_replace('/[^a-z]/', '', (string)($_GET['tab'] ?? 'overview')) ?: 'overview';
-    $days = in_array((int)($_GET['d'] ?? 30), [1, 7, 30, 90, 365], true) ? (int)$_GET['d'] : 30; $from = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
+    $dv = (int)($_GET['d'] ?? 30); $days = in_array($dv, [1, 7, 30, 90, 365], true) ? $dv : 30; $from = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
     $svcF = isset($S[$_GET['svc'] ?? '']) ? (string)$_GET['svc'] : '';
     $self = function (array $p = []) use ($tab, $days, $svcF) { return adm_url('landing-pages', array_filter($p + ['tab' => $tab, 'd' => $days, 'svc' => $svcF], function ($v) { return $v !== '' && $v !== null; })); };
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
