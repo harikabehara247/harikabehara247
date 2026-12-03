@@ -84,3 +84,55 @@
   /* FAQ: keep one open at a time */
   $$('.w2-faq').forEach(function (f) { f.addEventListener('toggle', function () { if (f.open) $$('.w2-faq').forEach(function (o) { if (o !== f) o.open = false; }); }); });
 })();
+
+/* r102: hero quick quote + demo switcher */
+(function () {
+  'use strict';
+  var d = document, W = window, C = W.LP || {}, RM = W.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function ss(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function beacon(e, x) { try { var f = new FormData(); f.append('svc', C.svc || 'web'); f.append('e', e); f.append('x', x || ''); f.append('sid', ss('lp_sid') || ''); f.append('vid', (function () { try { return localStorage.getItem('lp_vid') || ''; } catch (er) { return ''; } })()); navigator.sendBeacon && navigator.sendBeacon('/lp/api/ev', f); } catch (er) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* ---- quick quote in the hero (name + mobile) */
+  var q = d.querySelector('[data-w2-quick]'), t0 = Math.floor(Date.now() / 1000), started = false;
+  if (q) {
+    q.addEventListener('input', function () { if (!started) { started = true; beacon('form_start', 'hero'); } });
+    q.addEventListener('submit', function (e) {
+      e.preventDefault(); var f = q.elements, msg = q.querySelector('.w2-quick-msg'), btn = q.querySelector('button');
+      [f.name, f.phone].forEach(function (x) { x.classList.remove('is-bad'); });
+      var ph = f.phone.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, ''), bad = null;
+      if (f.name.value.trim().length < 2) bad = [f.name, 'Please enter your name.']; else if (!/^[6-9]\d{9}$/.test(ph)) bad = [f.phone, 'Please enter a valid 10-digit mobile number.'];
+      if (bad) { bad[0].classList.add('is-bad'); bad[0].focus(); msg.className = 'w2-quick-msg err'; msg.textContent = bad[1]; beacon('form_error', 'hero'); return; }
+      var utm = {}; try { utm = JSON.parse(ss('lp_utm') || '{}'); } catch (er) {}
+      btn.disabled = true; msg.className = 'w2-quick-msg'; msg.textContent = 'Sending…';
+      fetch('/lp/api/lead', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ svc: C.svc || 'web', csrf: C.csrf, t: t0, sid: ss('lp_sid') || '', name: f.name.value, phone: ph, website: f.website.value, via: 'form', need: 'Quick quote (hero)', src: utm.src || (d.referrer ? '' : 'direct'), med: utm.med || '', cmp: utm.cmp || '' }) })
+        .then(function (r) { return r.json().catch(function () { return { error: 'Unexpected response (' + r.status + ')' }; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'Could not send'); return j; }); })
+        .then(function (j) { beacon('lead', 'hero');
+          q.classList.add('is-done');
+          q.innerHTML = '<span class="w2-ic-box"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><span><b>Thank you, ' + esc(f.name.value.trim().split(' ')[0]) + '!</b>We’ll call you on ' + ph.slice(0, 5) + ' ' + ph.slice(5) + ' (Mon–Sat, 10 am–7 pm). Ref #L' + (+j.id || '') + '. Want to add details? <a href="#quote">Fill the full form</a>.</span>'; })
+        .catch(function (er) { btn.disabled = false; msg.className = 'w2-quick-msg err'; msg.textContent = er.message; });
+    });
+  }
+
+  /* ---- demos: tabs, desktop/mobile view, autoplay with progress */
+  var box = d.querySelector('[data-demos]'); if (!box) return;
+  var tabs = [].slice.call(box.querySelectorAll('[data-demo]')), panels = [].slice.call(box.querySelectorAll('[data-demo-panel]')), bar = box.querySelector('[data-demo-bar]');
+  var views = [].slice.call(d.querySelectorAll('[data-view]')), cur = 0, held = false, vis = false, t = 0, DUR = 7000, last = 0;
+  function show(n, user) {
+    cur = (n + panels.length) % panels.length;
+    tabs.forEach(function (b, i) { var on = i === cur; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+    panels.forEach(function (p, i) { var on = i === cur; p.hidden = !on; p.classList.toggle('is-on', on); });
+    t = 0; if (user) { held = true; beacon('cta', 'demo-tab-' + cur); }
+  }
+  tabs.forEach(function (b, i) { b.addEventListener('click', function () { show(i, true); }); b.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { show(cur + 1, true); tabs[cur].focus(); } if (e.key === 'ArrowLeft') { show(cur - 1, true); tabs[cur].focus(); } }); });
+  views.forEach(function (b) { b.addEventListener('click', function () { var m = b.getAttribute('data-view') === 'mobile'; box.classList.toggle('is-mobile', m); views.forEach(function (v) { v.classList.toggle('is-on', v === b); v.setAttribute('aria-pressed', v === b); }); held = true; beacon('cta', 'demo-view-' + (m ? 'mobile' : 'desktop')); }); });
+  if (W.matchMedia('(max-width:720px)').matches) { var mv = d.querySelector('[data-view="mobile"]'); if (mv) mv.click(); held = false; }
+  box.addEventListener('pointerenter', function () { box.classList.add('is-hover'); }); box.addEventListener('pointerleave', function () { box.classList.remove('is-hover'); });
+  if ('IntersectionObserver' in W) new IntersectionObserver(function (es) { vis = es[0].isIntersecting; }, { threshold: .35 }).observe(box); else vis = true;
+  if (RM) return;
+  (function loop(now) { var dt = last ? now - last : 0; last = now;
+    if (!held && vis && !d.hidden && !box.classList.contains('is-hover')) { t += dt; if (t >= DUR) show(cur + 1); }
+    if (bar) bar.style.width = (held ? 100 : Math.min(100, t / DUR * 100)) + '%';
+    requestAnimationFrame(loop); })(0);
+})();

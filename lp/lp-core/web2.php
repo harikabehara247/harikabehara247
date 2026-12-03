@@ -59,6 +59,7 @@ function lp2_icons(){
         'spark' => '<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
         'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>', 'close' => '<path d="M6 6l12 12M18 6L6 18"/>', 'chev' => '<path d="M6 9l6 6 6-6"/>',
         'mail' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
+        'tag' => '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8" cy="8" r="1.5"/>',
         'pin' => '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/>',
     ];
     $o = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>';
@@ -79,6 +80,7 @@ function lp2_render(PDO $pdo, array $S, array $page){
         ['@type' => 'Service', 'name' => $S['name'], 'serviceType' => $S['name'], 'areaServed' => 'IN', 'url' => $url, 'description' => $desc, 'image' => $base . '/uploads/lp/web/hero.webp',
             'provider' => ['@type' => 'Organization', 'name' => 'H View', 'url' => $base . '/', 'telephone' => $tel],
             'offers' => ['@type' => 'Offer', 'priceCurrency' => 'INR', 'price' => (string)$S['price'], 'description' => 'Starting price']],
+        ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $base . '/'], ['@type' => 'ListItem', 'position' => 2, 'name' => 'Digital solutions', 'item' => $base . '/digital-solutions/'], ['@type' => 'ListItem', 'position' => 3, 'name' => $S['name'], 'item' => $url]]],
         ['@type' => 'FAQPage', 'mainEntity' => array_map(function ($f) { return ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]]; }, $S['faq'])]]];
     $draft = ($page['status'] ?? '') !== 'published';
     $ver = function ($f) { $p = dirname(__DIR__) . '/assets/lp/' . $f; return '/assets/lp/' . $f . '?v=' . (is_file($p) ? filemtime($p) : 1); };
@@ -94,7 +96,7 @@ function lp2_render(PDO $pdo, array $S, array $page){
 <meta property="og:type" content="website"><meta property="og:title" content="<?=e($title)?>"><meta property="og:description" content="<?=e($desc)?>"><meta property="og:url" content="<?=e($url)?>"><meta property="og:image" content="<?=e($base)?>/uploads/lp/web/hero.webp"><meta property="og:site_name" content="H View">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" sizes="32x32" href="/uploads/2026/05/cropped-square-icon-32x32.png"><link rel="apple-touch-icon" href="/uploads/2026/05/cropped-square-icon-180x180.png">
-<link rel="preload" href="/assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/playfair-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/uploads/lp/web/hero.webp" as="image">
 <link rel="stylesheet" href="<?=e($ver('lp2.css'))?>">
 <script type="application/ld+json"><?=json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG)?></script>
@@ -105,16 +107,16 @@ function lp2_render(PDO $pdo, array $S, array $page){
 <?php if ($draft): ?><div class="w2-draft">Draft preview, only admins can see this. Publish it in <a href="/admin/?m=pages">Admin › Pages</a> to make it live.</div><?php endif ?>
 <header class="w2-top" data-lp-top>
   <div class="w2-wrap w2-top-in">
-    <a class="w2-logo" href="/" aria-label="H View home"><img src="/uploads/2026/05/cropped-square-icon-180x180.png" alt="" width="44" height="44"><span><b>H View</b><small>Her View, His Insight</small></span></a>
+    <a class="w2-logo" href="/" aria-label="H View home"><img src="/assets/img-cache/3d2312badff9991a-320.webp" srcset="/assets/img-cache/3d2312badff9991a-320.webp 1x, /assets/img-cache/3d2312badff9991a-640.webp 2x" alt="H View — Her View, His Insight" width="300" height="100"></a>
     <nav class="w2-nav" id="w2-nav" aria-label="Main">
       <div class="w2-dd"><button type="button" class="w2-dd-btn" aria-expanded="false" aria-controls="w2-dd-menu">Services <?=lp2_ic('chev', 'ic sm')?></button>
         <div class="w2-dd-menu" id="w2-dd-menu"><?php foreach ($svcLinks as $sk => [$si, $sn, $sd]): $sl = '/' . $all[$sk]['slug'] . '/'; ?><a href="<?=e($sl)?>"<?=$sk === $k ? ' aria-current="page"' : ''?>><span class="w2-ic-box sm"><?=lp2_ic($si)?></span><span><b><?=e($sn)?></b><small><?=e($sd)?> · from ₹<?=number_format($all[$sk]['price'])?></small></span></a><?php endforeach ?><a class="w2-dd-all" href="/digital-solutions/">All digital solutions <?=lp2_ic('arrow', 'ic sm')?></a></div></div>
       <a href="#work">Work</a><a href="#process">Process</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#quote">Contact</a>
-      <div class="w2-nav-m"><a class="w2-btn w2-btn-pink w2-btn-block" href="#quote" data-lp-ev="cta" data-x="menu">Get a free quote <?=lp2_ic('arrow')?></a><a class="w2-btn w2-btn-line w2-btn-block" href="tel:<?=e($tel)?>" data-lp-ev="call" data-x="menu"><?=lp2_ic('phone')?> <?=e($disp)?></a></div>
+      <div class="w2-nav-m"><a class="w2-btn w2-btn-block" href="#quote" data-lp-ev="cta" data-x="menu">Get a free quote <?=lp2_ic('arrow')?></a><a class="w2-btn w2-btn-ghost w2-btn-block" href="tel:<?=e($tel)?>" data-lp-ev="call" data-x="menu"><?=lp2_ic('phone')?> <?=e($disp)?></a></div>
     </nav>
     <div class="w2-top-r">
       <a class="w2-top-call" href="tel:<?=e($tel)?>" data-lp-ev="call" data-x="top"><?=lp2_ic('phone')?><span><small>Call us</small><?=e($disp)?></span></a>
-      <a class="w2-btn w2-btn-pink w2-btn-sm" href="#quote" data-lp-ev="cta" data-x="top">Get a quote <?=lp2_ic('arrow')?></a>
+      <a class="w2-btn w2-btn-sm" href="#quote" data-lp-ev="cta" data-x="top">Get a quote <?=lp2_ic('arrow')?></a>
       <button type="button" class="w2-burger" aria-label="Open menu" aria-expanded="false" aria-controls="w2-nav"><?=lp2_ic('menu')?></button>
     </div>
   </div>
@@ -127,9 +129,9 @@ function lp2_render(PDO $pdo, array $S, array $page){
 <footer class="w2-foot">
   <div class="w2-wrap w2-foot-grid">
     <div class="w2-foot-brand">
-      <a class="w2-logo" href="/"><img src="/uploads/2026/05/cropped-square-icon-180x180.png" alt="" width="44" height="44" loading="lazy"><span><b>H View</b><small>Her View, His Insight</small></span></a>
-      <p>Website design &amp; development, CRM and billing software for Indian businesses: simple, modern and built to bring real customers.</p>
-      <a class="w2-btn w2-btn-pink w2-btn-sm" href="#quote" data-lp-ev="cta" data-x="footer">Get a free quote <?=lp2_ic('arrow')?></a>
+      <a class="w2-logo" href="/" aria-label="H View home"><img src="/assets/img-cache/3d2312badff9991a-320.webp" srcset="/assets/img-cache/3d2312badff9991a-320.webp 1x, /assets/img-cache/3d2312badff9991a-640.webp 2x" alt="H View — Her View, His Insight" width="300" height="100" loading="lazy"></a>
+      <p><b>Vision Before Mission.</b> Website design &amp; development, CRM and billing software for Indian businesses: simple, modern and built to bring real customers.</p>
+      <a class="w2-btn w2-btn-sm" href="#quote" data-lp-ev="cta" data-x="footer">Get a free quote <?=lp2_ic('arrow')?></a>
     </div>
     <div><h4>Services</h4><ul><?php foreach ($svcLinks as $sk => [$si, $sn]): ?><li><a href="/<?=e($all[$sk]['slug'])?>/"><?=e($sn)?></a></li><?php endforeach ?><li><a href="/digital-solutions/">All digital solutions</a></li><li><a href="/digital-solutions/showcase/">Website demos</a></li></ul></div>
     <div><h4>Useful links</h4><ul><li><a href="#work">Work (examples)</a></li><li><a href="#process">Process</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="/">H View magazine</a></li></ul></div>
