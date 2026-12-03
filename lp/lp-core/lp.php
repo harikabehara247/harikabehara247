@@ -4,7 +4,7 @@
  * /website-development/  /crm-development/  /erp-development/   (standalone pages, own design)
  * /web  /crm  /erp       short links for posters & reels → page + source
  * /lp/api/ev  /lp/api/lead   tracking + lead form (JSON)
- * /lp/dashboard          admin analytics: visits, clicks, WhatsApp, calls, forms, leads, spend → CPC/CPL
+ * /lp/dashboard          → Admin › Landing pages (r100): visits, clicks, WhatsApp, calls, forms, leads, spend → CPC/CPL
  * ===================================================================== */
 require_once __DIR__ . '/content.php';
 
@@ -21,7 +21,8 @@ function lp_route(PDO $pdo, $path){
     }
     if ($p === 'lp/api/ev') { lp_migrate($pdo); lp_api_ev($pdo); exit; }
     if ($p === 'lp/api/lead') { lp_migrate($pdo); lp_api_lead($pdo); exit; }
-    if ($p === 'lp/dashboard') { lp_migrate($pdo); require __DIR__ . '/dashboard.php'; lp_dashboard($pdo); exit; }
+    if ($p === 'lp/api/tok') { lp_migrate($pdo); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex'); lp_json(['csrf' => csrf(), 'now' => time()]); }
+    if ($p === 'lp/dashboard') { header('Location: /admin/?' . http_build_query(['m' => 'dashboard', 'go' => 'landing-pages'] + array_intersect_key($_GET, array_flip(['tab', 'd', 'svc']))), true, 302); exit; }
     return false;
 }
 function lp_migrate(PDO $pdo){
@@ -82,7 +83,7 @@ function lp_api_lead(PDO $pdo){
     $q = $pdo->prepare('SELECT id FROM hv_lp_leads WHERE phone = ? AND svc = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 DAY) LIMIT 1'); $q->execute([$phone, $svc]);
     $dup = (int)$q->fetchColumn();
     $row = [$svc, $name, $phone, $email, lp_clean($in['business'] ?? '', 120) ?: null, lp_clean($in['city'] ?? '', 80) ?: null, lp_clean($in['need'] ?? '', 120) ?: null, lp_clean($in['budget'] ?? '', 40) ?: null,
-        mb_substr(trim(strip_tags((string)($in['message'] ?? ''))), 0, 2000) ?: null, in_array($in['via'] ?? '', ['form', 'assistant'], true) ? $in['via'] : 'form',
+        mb_substr(trim(strip_tags((string)($in['message'] ?? ''))), 0, 2000) ?: null, in_array($in['via'] ?? '', ['form', 'assistant', 'popup', 'banner'], true) ? $in['via'] : 'form',
         lp_clean($in['src'] ?? '', 40) ?: null, lp_clean($in['med'] ?? '', 40) ?: null, lp_clean($in['cmp'] ?? '', 60) ?: null, preg_replace('/[^a-f0-9]/', '', (string)($in['sid'] ?? '')) ?: null, $ip];
     if ($dup) {
         $pdo->prepare('UPDATE hv_lp_leads SET message = CONCAT(COALESCE(message, ""), ?), updated_at = NOW() WHERE id = ?')->execute(["\n\n[again " . date('d M H:i') . '] ' . ($row[8] ?? $row[6] ?? ''), $dup]);
@@ -92,7 +93,7 @@ function lp_api_lead(PDO $pdo){
         $id = (int)$pdo->lastInsertId();
         try {
             $f = dirname(__DIR__) . '/admin-core/notify.php'; if (is_file($f)) require_once $f;
-            if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name, $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9], '/lp/dashboard?tab=leads');
+            if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name, $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9], '/admin/?m=dashboard&go=landing-pages&tab=leads');
         } catch (Throwable $e) { error_log('LP notify: ' . $e->getMessage()); }
     }
     $wa = 'https://wa.me/' . lp_phone($pdo) . '?text=' . rawurlencode('Hi H View 👋 I am ' . $name . '. I just sent an enquiry for ' . $S['wa'] . ' (ref #L' . $id . '). [' . $S['tag'] . ']');
@@ -123,7 +124,7 @@ function lp_render(PDO $pdo, array $S){
 <title><?=e($S['title'])?></title>
 <meta name="description" content="<?=e($S['desc'])?>"><link rel="canonical" href="<?=e($url)?>">
 <meta property="og:type" content="website"><meta property="og:title" content="<?=e($S['title'])?>"><meta property="og:description" content="<?=e($S['desc'])?>"><meta property="og:url" content="<?=e($url)?>"><meta property="og:site_name" content="H View">
-<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0b0b1a">
+<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0a0f2c">
 <link rel="icon" type="image/png" sizes="32x32" href="/uploads/2026/05/cropped-square-icon-32x32.png"><link rel="apple-touch-icon" href="/uploads/2026/05/cropped-square-icon-180x180.png">
 <link rel="preload" href="/assets/fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>@font-face{font-family:'DM Sans';font-style:normal;font-display:swap;font-weight:100 1000;src:url(/assets/fonts/dm-sans-latin-wght-normal.woff2) format('woff2')}@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/fonts/inter-latin-wght-normal.woff2) format('woff2')}
@@ -132,7 +133,7 @@ function lp_render(PDO $pdo, array $S){
 <script type="application/ld+json"><?=json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG)?></script>
 </head>
 <body>
-<a class="lp-skip" href="#main">Skip to content</a>
+<a class="lp-skip" href="#main">Skip to content</a><div class="lp-progress" data-lp-progress aria-hidden="true"></div>
 <header class="lp-top" data-lp-top>
   <a class="lp-logo" href="/" aria-label="H View home"><img class="lp-logo-mark" src="/uploads/2026/05/cropped-square-icon-180x180.png" alt="" width="36" height="36"><span><b>H View</b><small>Digital Solutions</small></span></a>
   <nav class="lp-nav" aria-label="Page sections"><a href="#features">Features</a><a href="#process">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
@@ -140,7 +141,7 @@ function lp_render(PDO $pdo, array $S){
 </header>
 <main id="main">
 <section class="lp-hero">
-  <div class="lp-hero-bg" aria-hidden="true"><canvas data-lp-stars></canvas><i class="b1"></i><i class="b2"></i><i class="b3"></i><span class="lp-grid"></span></div>
+  <div class="lp-hero-bg" aria-hidden="true"><canvas data-lp-stars></canvas><span class="lp-spot" data-lp-spot></span><i class="b1"></i><i class="b2"></i><i class="b3"></i><span class="lp-grid"></span></div>
   <div class="lp-wrap lp-hero-in">
     <div class="lp-hero-copy">
       <p class="lp-pill" data-r><span class="lp-dot"></span><?=e($S['eyebrow'])?> · starting from <b><?=e($price)?></b></p>
@@ -153,7 +154,7 @@ function lp_render(PDO $pdo, array $S){
       </div>
       <p class="lp-trust" data-r><?=lp_icon('shield')?> Free consultation · Written quote before work starts · Mon–Sat, 10 am–7 pm</p>
     </div>
-    <div class="lp-hero-art" data-r aria-hidden="true"><?=lp_mock($S['mock'])?></div>
+    <div class="lp-hero-art" data-r aria-hidden="true"><span class="lp-orbit"></span><?=lp_mock($S['mock'])?><?php foreach (lp_floats($k) as $i => $fl): ?><span class="lp-float lp-float-<?=$i?>"><?=e($fl)?></span><?php endforeach ?></div>
   </div>
   <div class="lp-marquee" aria-label="Industries we build for"><div class="lp-marquee-in"><?php for ($r = 0; $r < 2; $r++) foreach ($S['industries'] as $ind): ?><span><?=e($ind)?></span><?php endforeach ?></div></div>
 </section>
@@ -229,6 +230,10 @@ function lp_render(PDO $pdo, array $S){
 </body></html><?php
 }
 
+function lp_floats($k){
+    $m = ['web' => ['📩 New enquiry on WhatsApp', '📱 Mobile-first design', '🔍 SEO-ready pages'], 'crm' => ['🔔 Follow-up due today', '🏆 Deal won', '📊 Pipeline updated'], 'erp' => ['🧾 GST invoice ready', '📦 Low-stock alert', '💰 Payment received']];
+    return $m[$k] ?? [];
+}
 function lp_icon($n){
     $p = ['check' => '<path d="M5 12.5 10 17 19 7"/>', 'arrow' => '<path d="M5 12h14M13 6l6 6-6 6"/>', 'shield' => '<path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
         'call' => '<path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" fill="currentColor" stroke="none"/>'];
