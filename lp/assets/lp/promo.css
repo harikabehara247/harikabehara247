@@ -123,3 +123,14 @@
   .hvp-ad-in{flex-direction:column;align-items:flex-start;padding:18px}.hvp-ad .hvp-art{display:none}
 }
 @media (prefers-reduced-motion:reduce){.hvp,.hvp *,.hvp-ad,.hvp-ad *{animation:none!important;transition:none!important}}
+/* guard against site styles */
+.hvp h3,.hvp p,.hvp b,.hvp label span,.hvp-ad b{text-transform:none!important;letter-spacing:normal}
+.hvp h3{font-family:'DM Sans','Inter',system-ui,sans-serif!important}
+.hvp .hvp-kick{text-transform:uppercase!important;letter-spacing:.08em!important}.hvp .hvp-paid{text-transform:uppercase!important}
+.hvp .hvp-btn{display:flex!important;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:46px;line-height:1}
+.hvp a.hvp-more{color:#1E4CFF!important;text-decoration:none!important}.hvp a.hvp-more:hover{color:#D81B76!important}
+.hvp form,.hvp .hvp-form{margin:0!important;padding:0!important;background:none!important;box-shadow:none!important;border:0!important;min-height:0!important}
+.hvp p{margin-top:0}.hvp .hvp-fine{margin:8px 0 0!important}.hvp .hvp-msg{margin:6px 0 0!important}
+.hvp input{margin:0!important;max-width:none!important}
+.hvp-blog{right:96px}
+@media (max-width:720px){.hvp-blog{right:8px}}
