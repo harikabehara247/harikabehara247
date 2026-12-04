@@ -332,7 +332,7 @@ function wa_fl_admin(PDO $pdo, callable $self){
         . adm_kpi('Won', number_format($won), $rev ? '₹' . number_format($rev) . ' earned' : 'Enter the amount below when you win', 'chart', null, 'green')
         . adm_kpi('Meta cost this month', '₹' . number_format($m['cost'], 2), 'Cap ₹' . number_format($cap) . ($cap > 0 && $m['cost'] >= $cap ? ' · reached, sending stopped' : '') . ($m['sent'] && $rev ? ' · ₹' . number_format($m['cost'] / max(1, $won), 0) . ' per win' : ''), 'chart', null, 'pink')
         . '</div>';
-    echo '<div class="adm-grid adm-grid-2-1"><section class="adm-card"><div class="adm-card-head"><div><h2>How it works</h2><p>Every new form lead (landing pages, hero quick form, pop-ups) gets one WhatsApp message from H View within seconds.</p></div></div>'
+    echo '<div class="adm-grid adm-grid-2-1" style="align-items:start"><section class="adm-card"><div class="adm-card-head"><div><h2>How it works</h2><p>Every new form lead (landing pages, hero quick form, pop-ups) gets one WhatsApp message from H View within seconds.</p></div></div>'
         . '<ol style="margin:0 0 12px 18px;line-height:1.7"><li><b>First message</b> (English, no emojis): thank-you for the enquiry, then "Which language do you prefer for the call?" with English, Telugu and Hindi buttons.</li>'
         . '<li><b>Call time</b>: as soon as possible, this evening, next working day morning or afternoon, "I will call you" (our number), or "Chat here instead".</li>'
         . '<li><b>Hand-over</b>: the answer is saved on the lead below, you get an alert, and the chat waits in the <a href="' . e(adm_url('dashboard', ['go' => 'wa-inbox'])) . '">WhatsApp inbox</a> for you (the agent stays quiet for 24 hours).</li></ol>'
