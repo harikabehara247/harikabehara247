@@ -247,12 +247,15 @@ function wa_fl_admin(PDO $pdo, callable $self){
         . '<p style="white-space:pre-line;background:#f6f7fb;border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 10px">' . e(str_replace(['{{1}}', '{{2}}'], ['Priya', 'a website'], wa_fl_tpl_body())) . "\n[English] [Telugu] [Hindi]</p>"
         . '<form method="post">' . $csrf . '<input type="hidden" name="do" value="wafl_tpl"><button class="adm-btn adm-btn-soft">' . ($st === '' ? 'Submit to Meta for review' : 'Check status again') . '</button></form>'
         . ($cat && strtoupper($cat) === 'MARKETING' ? '<p class="adm-muted" style="margin:8px 0 0">Meta filed it as Marketing (about ₹1.02 per message with GST instead of ₹0.14).</p>' : '') . '</section></div>';
-    echo '<section class="adm-card"><div class="adm-card-head"><div><h2>Settings</h2></div></div><form method="post" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">' . $csrf . '<input type="hidden" name="do" value="wafl">'
-        . '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="fl_enabled" value="1"' . (wa_fl_set($pdo, 'fl_enabled') === '1' ? ' checked' : '') . '> Send WhatsApp follow-ups</label>'
-        . '<label>Monthly cap (₹, 0 = no cap)<br><input name="fl_cap" type="number" min="0" value="' . e(wa_fl_set($pdo, 'fl_cap')) . '" style="width:110px"></label>'
-        . '<label>Caller name in messages<br><input name="fl_caller" value="' . e(wa_fl_set($pdo, 'fl_caller')) . '" style="width:140px"></label>'
-        . '<label>WhatsApp channel link (optional)<br><input name="fl_channel" value="' . e(wa_fl_set($pdo, 'fl_channel')) . '" placeholder="https://whatsapp.com/channel/..." style="width:300px"></label>'
-        . '<button class="adm-btn adm-btn-primary">Save</button></form></section>';
+    echo '<section class="adm-card"><div class="adm-card-head"><div><h2>Settings</h2><p>Changes apply to the next form lead.</p></div></div>'
+        . '<form method="post" style="display:flex;flex-direction:column;gap:16px">' . $csrf . '<input type="hidden" name="do" value="wafl">'
+        . '<label class="adm-toggle-card"><span class="adm-switch"><input type="checkbox" name="fl_enabled" value="1"' . (wa_fl_set($pdo, 'fl_enabled') === '1' ? ' checked' : '') . '><i></i></span>'
+        . '<span class="adm-toggle-text"><b>Send WhatsApp follow-ups</b><small>Every new form lead gets the first message within seconds. Turn off to pause all sending.</small></span></label>'
+        . '<div class="adm-form-grid">'
+        . '<label class="adm-field"><span>Monthly cap (₹) <small>0 = no cap</small></span><input name="fl_cap" type="number" min="0" step="50" value="' . e(wa_fl_set($pdo, 'fl_cap')) . '"></label>'
+        . '<label class="adm-field"><span>Caller name <small>Shown in the confirmation message</small></span><input name="fl_caller" maxlength="30" value="' . e(wa_fl_set($pdo, 'fl_caller')) . '"></label>'
+        . '<label class="adm-field" style="grid-column:1/-1"><span>WhatsApp channel link <small>Optional, added to the last message</small></span><input name="fl_channel" type="url" value="' . e(wa_fl_set($pdo, 'fl_channel')) . '" placeholder="https://whatsapp.com/channel/..."></label>'
+        . '</div><div style="display:flex;justify-content:flex-end"><button class="adm-btn adm-btn-primary">Save settings</button></div></form></section>';
     $q = $pdo->query("SELECT * FROM hv_lp_leads WHERE wa_state IS NOT NULL ORDER BY id DESC LIMIT 60"); $L = $q ? $q->fetchAll(PDO::FETCH_ASSOC) : [];
     $ms = []; $ids = array_filter(array_map(function ($r) { return (int)$r['wa_msg']; }, $L));
     if ($ids) foreach ($pdo->query('SELECT id, status, error FROM hv_wa_messages WHERE id IN (' . implode(',', $ids) . ')')->fetchAll(PDO::FETCH_ASSOC) as $r) $ms[(int)$r['id']] = $r;
@@ -265,7 +268,7 @@ function wa_fl_admin(PDO $pdo, callable $self){
             . '<td>' . e($stateTxt[$r['wa_state']] ?? $r['wa_state']) . e($dl) . ($msg && $msg['error'] ? '<br><small class="adm-muted">' . e(mb_substr($msg['error'], 0, 90)) . '</small>' : '')
             . ($r['wa_cid'] ? '<br><a href="' . e(adm_url('dashboard', ['go' => 'wa-inbox', 'c' => (int)$r['wa_cid']])) . '">Open chat</a>' : '') . '</td>'
             . '<td>' . e($r['wa_lang'] ? wa_fl_lang_name($r['wa_lang']) : '–') . '</td><td>' . e($r['wa_slot'] ?: '–') . '</td><td><span class="lpa-st ' . e($r['status']) . '">' . e($r['status']) . '</span></td>'
-            . '<td><form method="post" style="display:flex;gap:6px">' . $csrf . '<input type="hidden" name="do" value="wadeal"><input type="hidden" name="id" value="' . (int)$r['id'] . '"><input name="deal_value" inputmode="numeric" value="' . e($r['deal_value'] ? (string)$r['deal_value'] : '') . '" placeholder="0" style="width:90px"><button class="adm-btn adm-btn-soft">Save</button></form></td></tr>';
+            . '<td><form method="post" class="adm-inline-form">' . $csrf . '<input type="hidden" name="do" value="wadeal"><input type="hidden" name="id" value="' . (int)$r['id'] . '"><input name="deal_value" inputmode="numeric" aria-label="Amount won in rupees" value="' . e($r['deal_value'] ? (string)$r['deal_value'] : '') . '" placeholder="Amount" style="width:96px"><button class="adm-btn adm-btn-soft">Save</button></form></td></tr>';
     }
     if (!$L) echo '<tr><td colspan="7" class="adm-muted">No follow-ups yet. They start with the next form lead once the template is approved.</td></tr>';
     echo '</tbody></table></div></section>';
