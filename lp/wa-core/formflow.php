@@ -69,6 +69,47 @@ function wa_fl_tpl_sync(PDO $pdo, $force = false){
     return $st;
 }
 
+/* ---------- r106d: professional template set (English, no emojis) ----------
+ * hv_enquiry_welcome  sent automatically after a form (replaces hv_enquiry_call once approved)
+ * hv_missed_call      sent by hand from the WhatsApp inbox after an unanswered call
+ * hv_enquiry_reminder sent by hand from the inbox when someone has not replied
+ * Replies to their buttons are handled in wa_fl_input(). */
+function wa_fl_sign(){ return "\n\nRegards,\nHarika\nH View Digital Solutions"; }
+function wa_fl_tpls(){
+    $foot = 'Mon to Sat, 10 am to 7 pm. Reply STOP to opt out.';
+    $qr = function (array $t) { return array_map(function ($x) { return ['type' => 'QUICK_REPLY', 'text' => $x]; }, $t); };
+    return [
+        'hv_enquiry_welcome' => ['use' => 'Sent automatically after a website form', 'header' => 'Your enquiry with H View',
+            'body' => "Hello {{1}},\n\nThank you for your enquiry about {{2}}. We have received your details and would be glad to help.\n\nThe next step is a short call of about 10 minutes to understand your requirements, after which we share a clear, written quote.\n\nPlease choose the language you prefer for the call." . wa_fl_sign(),
+            'example' => ['Priya', 'a website'], 'footer' => $foot,
+            'buttons' => array_merge($qr(['English', 'Telugu', 'Hindi']), [
+                ['type' => 'URL', 'text' => 'View plans and pricing', 'url' => 'https://hview.in/{{1}}', 'example' => ['https://hview.in/website-development/']],
+                ['type' => 'URL', 'text' => 'See sample designs', 'url' => 'https://hview.in/digital-solutions/showcase/']])],
+        'hv_missed_call' => ['use' => 'Send from the inbox after a call nobody answered', 'header' => 'Missed call from H View',
+            'body' => "Hello {{1}},\n\nThis is Harika from H View. I tried calling you today about your enquiry for {{2}}, but could not reach you.\n\nPlease choose a convenient time below, or call us on +91 70751 46751, Monday to Saturday, 10 am to 7 pm." . wa_fl_sign(),
+            'example' => ['Priya', 'a website'], 'footer' => $foot, 'buttons' => $qr(['Call me today', 'Call me tomorrow', 'Not interested'])],
+        'hv_enquiry_reminder' => ['use' => 'Send from the inbox when someone has not replied', 'header' => 'Following up on your enquiry',
+            'body' => "Hello {{1}},\n\nI am following up on your recent enquiry about {{2}} with H View. Are you still planning this for your business?\n\nIf yes, I will share sample designs and a written quote after a short call. If now is not the right time, just let me know and we will not disturb you." . wa_fl_sign(),
+            'example' => ['Priya', 'a website'], 'footer' => $foot, 'buttons' => $qr(['Yes, please call me', 'Maybe later', 'Not interested'])],
+    ];
+}
+function wa_fl_tpl_submit(PDO $pdo, $name){
+    $d = wa_fl_tpls()[$name] ?? null; $waba = wa_set($pdo, 'wa_waba_id'); if (!$d || $waba === '') return ['ok' => false, 'error' => 'Missing template or WhatsApp Business Account ID.'];
+    $comp = [['type' => 'HEADER', 'format' => 'TEXT', 'text' => $d['header']], ['type' => 'BODY', 'text' => $d['body'], 'example' => ['body_text' => [$d['example']]]], ['type' => 'FOOTER', 'text' => $d['footer']], ['type' => 'BUTTONS', 'buttons' => $d['buttons']]];
+    return wa_api($pdo, 'POST', rawurlencode($waba) . '/message_templates', ['name' => $name, 'language' => 'en', 'category' => 'UTILITY', 'components' => $comp], 20);
+}
+/* status of every template on the account: [name => ['status' => …, 'cat' => …]] (cached 10 minutes) */
+function wa_fl_tpl_all(PDO $pdo, $force = false){
+    $c = json_decode((string)setting_value($pdo, 'fl_tpls_json', ''), true);
+    if (!$force && is_array($c) && ($c['_t'] ?? 0) > time() - 600) { unset($c['_t']); return $c; }
+    $waba = wa_set($pdo, 'wa_waba_id'); if ($waba === '' || !wa_ready($pdo)) { unset($c['_t']); return is_array($c) ? $c : []; }
+    $r = wa_api($pdo, 'GET', rawurlencode($waba) . '/message_templates?fields=name,status,category,language&limit=200', null, 12);
+    if (!$r['ok']) { if (is_array($c)) unset($c['_t']); return is_array($c) ? $c : []; }
+    $o = []; foreach (($r['data']['data'] ?? []) as $t) if (($t['language'] ?? '') === 'en') $o[(string)$t['name']] = ['status' => (string)($t['status'] ?? ''), 'cat' => (string)($t['category'] ?? '')];
+    wa_fl_save($pdo, ['fl_tpls_json' => json_encode($o + ['_t' => time()])]);
+    return $o;
+}
+
 /* ---------- cost (estimate from Meta's billing reports on each message) ---------- */
 function wa_fl_rates(){ return ['utility' => 0.115, 'marketing' => 0.8631, 'service' => 0.115, 'authentication' => 0.115]; } /* INR per delivered message before GST, India, Oct 2026 rate card */
 function wa_fl_month(PDO $pdo, $month = null){
@@ -104,16 +145,23 @@ function wa_fl_send(PDO $pdo, $leadId){
     $GLOBALS['wa_lang'] = '';
     if (wa_window_left($c) > 120) {
         /* they wrote to us in the last 24 hours: a normal message is free, no template needed */
-        $text = str_replace(['{{1}}', '{{2}}', 'Harika'], [$first, $svc, wa_fl_set($pdo, 'fl_caller')], wa_fl_tpl_body());
+        $W = wa_fl_tpls()['hv_enquiry_welcome'];
+        $text = '*' . $W['header'] . "*\n\n" . str_replace(['{{1}}', '{{2}}', 'Harika'], [$first, $svc, wa_fl_set($pdo, 'fl_caller')], $W['body'])
+            . "\n\nPlans and pricing: https://hview.in/" . wa_fl_slug($L['svc']) . "\nSample designs: https://hview.in/digital-solutions/showcase/";
         $r = wa_buttons($pdo, $c, $text, [["fl:$id:l:en", 'English'], ["fl:$id:l:te", 'Telugu'], ["fl:$id:l:hi", 'Hindi']], WA_FL_AUTHOR);
     } else {
-        if (wa_fl_tpl_sync($pdo) !== 'APPROVED') return $done('waiting-template', ['wa_cid' => $c['id']]);
+        $all = wa_fl_tpl_all($pdo); $new = ($all['hv_enquiry_welcome']['status'] ?? '') === 'APPROVED';
+        if (!$new && wa_fl_tpl_sync($pdo) !== 'APPROVED') return $done('waiting-template', ['wa_cid' => $c['id']]);
         $m = wa_fl_month($pdo); $cap = (float)wa_fl_set($pdo, 'fl_cap');
         if ($cap > 0 && $m['cost'] >= $cap) return $done('cap-reached', ['wa_cid' => $c['id']]);
         $btn = function ($i, $l) use ($id) { return ['type' => 'button', 'sub_type' => 'quick_reply', 'index' => (string)$i, 'parameters' => [['type' => 'payload', 'payload' => "fl:$id:l:$l"]]]; };
-        $tpl = ['name' => wa_fl_set($pdo, 'fl_tpl'), 'language' => ['code' => 'en'], 'components' => [
-            ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $first], ['type' => 'text', 'text' => $svc]]], $btn(0, 'en'), $btn(1, 'te'), $btn(2, 'hi')]];
-        $log = str_replace(['{{1}}', '{{2}}'], [$first, $svc], wa_fl_tpl_body()) . "\n[English] [Telugu] [Hindi]";
+        $comp = [['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $first], ['type' => 'text', 'text' => $svc]]], $btn(0, 'en'), $btn(1, 'te'), $btn(2, 'hi')];
+        if ($new) {
+            $comp[] = ['type' => 'button', 'sub_type' => 'url', 'index' => '3', 'parameters' => [['type' => 'text', 'text' => wa_fl_slug($L['svc'])]]];
+            $W = wa_fl_tpls()['hv_enquiry_welcome'];
+            $log = $W['header'] . "\n\n" . str_replace(['{{1}}', '{{2}}'], [$first, $svc], $W['body']) . "\n[English] [Telugu] [Hindi] [View plans and pricing] [See sample designs]";
+        } else $log = str_replace(['{{1}}', '{{2}}'], [$first, $svc], wa_fl_tpl_body()) . "\n[English] [Telugu] [Hindi]";
+        $tpl = ['name' => $new ? 'hv_enquiry_welcome' : wa_fl_set($pdo, 'fl_tpl'), 'language' => ['code' => 'en'], 'components' => $comp];
         $r = wa_send($pdo, $c, ['type' => 'template', 'template' => $tpl], WA_FL_AUTHOR, $log, 'template');
     }
     $mid = (int)$pdo->query('SELECT MAX(id) FROM hv_wa_messages WHERE contact_id = ' . (int)$c['id'])->fetchColumn();
@@ -146,14 +194,26 @@ function wa_fl_slots(){
     $rows['chat'] = ['Chat here instead', 'Continue on WhatsApp', ''];
     return $rows;
 }
+function wa_fl_slug($svc){ return ['web' => 'website-development/', 'crm' => 'crm-development/', 'erp' => 'erp-development/'][$svc] ?? 'digital-solutions/'; }
+/* answers from the inbox templates' buttons ("Call me today" / "Call me tomorrow") */
+function wa_fl_slot_extra(){
+    $tz = new DateTimeZone('Asia/Kolkata'); $now = new DateTime('now', $tz); $h = (int)$now->format('G'); $dow = (int)$now->format('N');
+    $next = (clone $now)->modify('+1 day'); if ((int)$next->format('N') === 7) $next->modify('+1 day');
+    $today = ($dow <= 6 && $h < 19) ? ['Today', '10 am to 7 pm', 'today (' . $now->format('D j M') . ') during working hours'] : ['Next working day', '10 am to 7 pm', 'on ' . $next->format('D j M') . ' during working hours'];
+    return ['today' => $today, 'tmr' => ['Next working day', '10 am to 7 pm', ($next->format('Y-m-d') === (clone $now)->modify('+1 day')->format('Y-m-d') ? 'tomorrow (' . $next->format('D j M') . ')' : 'on ' . $next->format('D j M')) . ' during working hours']];
+}
+function wa_fl_lead_for(PDO $pdo, array $c){
+    $q = $pdo->prepare('SELECT id FROM hv_lp_leads WHERE wa_cid = ? OR phone = ? ORDER BY id DESC LIMIT 1'); $q->execute([(int)$c['id'], substr(wa_digits($c['wa_id']), -10)]);
+    return (int)$q->fetchColumn();
+}
 function wa_fl_ask_time(PDO $pdo, array &$c, $id, $lang){
     $rows = []; foreach (wa_fl_slots() as $k => $s) $rows[] = ["fl:$id:t:$k", $s[0], $s[1]];
-    wa_list($pdo, $c, 'Thank you. We will speak in ' . wa_fl_lang_name($lang) . ".\n\nWhen would you like us to call you? You can also call us yourself, or continue here on WhatsApp.", 'Choose a time', $rows, WA_FL_AUTHOR);
+    wa_list($pdo, $c, 'Thank you.' . ($lang !== '' ? ' We will speak in ' . wa_fl_lang_name($lang) . '.' : '') . "\n\nWhen would you like us to call you? You can also call us yourself, or continue here on WhatsApp.", 'Choose a time', $rows, WA_FL_AUTHOR);
     wa_bot_save($pdo, $c, 'fl_t', ['lead' => (int)$id, 'lang' => $lang]);
 }
 function wa_fl_finish(PDO $pdo, array &$c, $id, $slot){
     $L = wa_fl_lead($pdo, $id); $d = wa_bot_data($c); $lang = $L['wa_lang'] ?? ($d['lang'] ?? 'en'); $ln = wa_fl_lang_name($lang ?: 'en');
-    $first = wa_fl_first($L['name'] ?? '') ?: wa_fl_first(wa_name($c)); $svc = wa_fl_svc_phrase($L['svc'] ?? ''); $caller = wa_fl_set($pdo, 'fl_caller'); $S = wa_fl_slots();
+    $first = wa_fl_first($L['name'] ?? '') ?: wa_fl_first(wa_name($c)); $svc = wa_fl_svc_phrase($L['svc'] ?? ''); $caller = wa_fl_set($pdo, 'fl_caller'); $S = wa_fl_slots() + wa_fl_slot_extra();
     $hi = 'Thank you' . ($first !== '' ? ', ' . $first : '') . '.';
     if ($slot === 'self') { $msg = $hi . " You can call us on +91 70751 46751, Monday to Saturday, 10 am to 7 pm. Please mention your enquiry about $svc. We are happy to speak in $ln."; $label = 'Will call us'; }
     elseif ($slot === 'chat') { $msg = $hi . " Please tell me about your requirement here, for example your type of business and what you would like $svc to do for you. I will reply during working hours, Monday to Saturday, 10 am to 7 pm."; $label = 'Chat on WhatsApp'; }
@@ -179,6 +239,23 @@ function wa_fl_input(PDO $pdo, array &$c, $type, $body, $choice){
         }
         if (isset(wa_fl_slots()[$m[3]]) || in_array($m[3], ['eve', 'asap', 'nm', 'na', 'self', 'chat'], true)) { wa_fl_finish($pdo, $c, $id, $m[3]); return true; }
         return false;
+    }
+    /* buttons of templates sent by hand from the inbox come back as their text */
+    if ($type === 'button') {
+        $kw = strtolower(preg_replace('/[^a-z]/i', '', (string)$body)); $id = wa_fl_lead_for($pdo, $c);
+        $first = wa_fl_first(($id ? (wa_fl_lead($pdo, $id)['name'] ?? '') : '') ?: wa_name($c)); $hi = 'Thank you' . ($first !== '' ? ', ' . $first : '') . '.';
+        $quiet = function ($state, $title) use ($pdo, &$c, $id, $body) {
+            if ($id) wa_fl_lead_set($pdo, $id, ['wa_state' => $state] + ($state === 'not-interested' ? ['status' => 'lost'] : []));
+            $pdo->prepare('UPDATE hv_wa_contacts SET bot_paused_until = ?, needs_reply = 1 WHERE id = ?')->execute([date('Y-m-d H:i:s', time() + 72 * 3600), $c['id']]);
+            wa_bot_save($pdo, $c, '', []);
+            wa_notify($pdo, $c, $title . ': ' . wa_name($c), 'Tapped "' . mb_substr((string)$body, 0, 40) . '"' . "\nPhone: " . wa_pretty($c['wa_id']) . ($id ? "\nLead #L" . $id : ''));
+        };
+        if (in_array($kw, ['english', 'telugu', 'hindi'], true)) { $lang = ['english' => 'en', 'telugu' => 'te', 'hindi' => 'hi'][$kw]; if ($id) wa_fl_lead_set($pdo, $id, ['wa_lang' => $lang, 'wa_state' => 'replied']); wa_fl_ask_time($pdo, $c, $id, $lang); return true; }
+        if ($kw === 'callmetoday') { wa_fl_finish($pdo, $c, $id, 'today'); return true; }
+        if ($kw === 'callmetomorrow') { wa_fl_finish($pdo, $c, $id, 'tmr'); return true; }
+        if ($kw === 'yespleasecallme') { if ($id) wa_fl_lead_set($pdo, $id, ['wa_state' => 'replied']); wa_fl_ask_time($pdo, $c, $id, ''); return true; }
+        if ($kw === 'maybelater') { wa_text($pdo, $c, $hi . ' No problem at all. Whenever you are ready, just reply here or call us on +91 70751 46751, Monday to Saturday, 10 am to 7 pm.', WA_FL_AUTHOR); $quiet('later', 'Maybe later'); return true; }
+        if ($kw === 'notinterested') { wa_text($pdo, $c, $hi . ' We will not message you about this enquiry again. If you need a website, CRM or billing software in the future, just reply here.', WA_FL_AUTHOR); $quiet('not-interested', 'Not interested'); return true; }
     }
     /* quick-reply taps whose payload was lost come back as the button text */
     if (in_array($step, ['fl', 'fl_t'], true)) {
@@ -210,14 +287,31 @@ function wa_fl_admin_post(PDO $pdo, $do){
         wa_fl_save($pdo, ['fl_enabled' => empty($_POST['fl_enabled']) ? '0' : '1', 'fl_cap' => $cap, 'fl_caller' => mb_substr(trim(preg_replace('/[^\p{L} .]/u', '', (string)($_POST['fl_caller'] ?? 'Harika'))) ?: 'Harika', 0, 30), 'fl_channel' => $ch]);
         adm_log($pdo, 'updated WhatsApp follow-up settings', 'settings'); adm_flash('success', 'WhatsApp follow-up settings saved.');
     } elseif ($do === 'wafl_tpl') {
-        $st = wa_fl_tpl_sync($pdo, true);
-        if ($st === '') { $r = wa_fl_tpl_create($pdo); adm_flash($r['ok'] ? 'success' : 'error', $r['ok'] ? 'Template sent to Meta for review. It is usually reviewed within minutes, sometimes up to a day.' : 'Meta did not accept the template: ' . $r['error']); }
-        else adm_flash('success', 'Template status: ' . $st . '.');
+        $all = wa_fl_tpl_all($pdo, true); $sent = []; $err = [];
+        foreach (array_keys(wa_fl_tpls()) as $n) if (!isset($all[$n])) { $r = wa_fl_tpl_submit($pdo, $n); if ($r['ok']) $sent[] = $n; else $err[] = $n . ': ' . $r['error']; }
+        if ($sent) wa_fl_tpl_all($pdo, true);
+        if ($err) adm_flash('error', 'Meta did not accept: ' . implode(' | ', $err));
+        adm_flash('success', $sent ? 'Sent to Meta for review: ' . implode(', ', $sent) . '. Reviews usually take minutes, sometimes up to a day.' : 'Template status refreshed.');
     } elseif ($do === 'wadeal') {
         $id = (int)($_POST['id'] ?? 0); $v = max(0, (int)preg_replace('/\D/', '', (string)($_POST['deal_value'] ?? '')));
         wa_fl_lead_set($pdo, $id, ['deal_value' => $v ?: null] + ($v > 0 ? ['status' => 'won'] : []));
         adm_log($pdo, 'set won value', 'lp_lead', $id, (string)$v); adm_flash('success', 'Lead #L' . $id . ($v ? ' marked won: ₹' . number_format($v) : ' value cleared') . '.');
     }
+}
+function wa_fl_admin_tpls(PDO $pdo, $csrf){
+    $all = wa_fl_tpl_all($pdo); $T = wa_fl_tpls(); $missing = false;
+    $badge = function ($st) { $m = ['APPROVED' => ['Approved', '#0f7b3f', '#e7f6ee'], 'PENDING' => ['In review', '#9a6700', '#fff5d6'], 'REJECTED' => ['Rejected', '#b42318', '#fdecea'], 'PAUSED' => ['Paused', '#b42318', '#fdecea'], 'DISABLED' => ['Disabled', '#b42318', '#fdecea']][$st] ?? ['Not submitted', '#475467', '#f2f4f7'];
+        return '<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;color:' . $m[1] . ';background:' . $m[2] . '">' . $m[0] . '</span>'; };
+    $h = '<section class="adm-card"><div class="adm-card-head"><div><h2>Message templates</h2><p>English, no emojis. The first one is sent automatically; the other two are in the inbox under "Choose an approved template".</p></div></div><div style="display:flex;flex-direction:column;gap:10px">';
+    foreach ($T as $n => $d) {
+        $st = $all[$n]['status'] ?? ''; if ($st === '') $missing = true; $cat = $all[$n]['cat'] ?? '';
+        $btns = implode(' ', array_map(function ($b) { return '<span style="display:inline-block;margin:4px 4px 0 0;padding:3px 9px;border:1px solid #d0d5dd;border-radius:999px;font-size:11.5px;color:#1e4cff;background:#fff">' . e($b['text']) . '</span>'; }, $d['buttons']));
+        $h .= '<details style="border:1px solid var(--line);border-radius:12px;padding:10px 12px"><summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13.5px">' . e($n) . '</b> ' . $badge($st) . ($cat ? ' <small class="adm-muted">' . e(ucfirst(strtolower($cat))) . '</small>' : '') . '<small class="adm-muted" style="flex-basis:100%">' . e($d['use']) . '</small></summary>'
+            . '<div style="margin-top:10px;background:#f6f7fb;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5"><b>' . e($d['header']) . '</b><div style="white-space:pre-line;margin-top:6px">' . e(str_replace(['{{1}}', '{{2}}'], ['Priya', 'a website'], $d['body'])) . '</div><small class="adm-muted" style="display:block;margin-top:6px">' . e($d['footer']) . '</small>' . $btns . '</div></details>';
+    }
+    $old = $all['hv_enquiry_call']['status'] ?? '';
+    if ($old !== '') $h .= '<p class="adm-muted" style="margin:0;font-size:12.5px">Older first message <code>hv_enquiry_call</code> (' . e(strtolower($old)) . ') is only used until <code>hv_enquiry_welcome</code> is approved.</p>';
+    return $h . '</div><form method="post" style="margin-top:12px">' . $csrf . '<input type="hidden" name="do" value="wafl_tpl"><button class="adm-btn adm-btn-soft">' . ($missing ? 'Submit templates to Meta' : 'Check status again') . '</button></form></section>';
 }
 function wa_fl_admin(PDO $pdo, callable $self){
     wa_fl_migrate($pdo);
@@ -243,10 +337,7 @@ function wa_fl_admin(PDO $pdo, callable $self){
         . '<li><b>Call time</b>: as soon as possible, this evening, next working day morning or afternoon, "I will call you" (our number), or "Chat here instead".</li>'
         . '<li><b>Hand-over</b>: the answer is saved on the lead below, you get an alert, and the chat waits in the <a href="' . e(adm_url('dashboard', ['go' => 'wa-inbox'])) . '">WhatsApp inbox</a> for you (the agent stays quiet for 24 hours).</li></ol>'
         . '<p class="adm-muted" style="margin:0">One message per person every 3 days. People who wrote to us in the last 24 hours get a free normal message instead of the paid template. "STOP" always works.</p></section>'
-        . '<section class="adm-card"><div class="adm-card-head"><div><h2>Template</h2><p><code>' . e(wa_fl_set($pdo, 'fl_tpl')) . '</code> · ' . e($stTxt) . ($cat ? ' · ' . e(ucfirst(strtolower($cat))) : '') . '</p></div></div>'
-        . '<p style="white-space:pre-line;background:#f6f7fb;border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 10px">' . e(str_replace(['{{1}}', '{{2}}'], ['Priya', 'a website'], wa_fl_tpl_body())) . "\n[English] [Telugu] [Hindi]</p>"
-        . '<form method="post">' . $csrf . '<input type="hidden" name="do" value="wafl_tpl"><button class="adm-btn adm-btn-soft">' . ($st === '' ? 'Submit to Meta for review' : 'Check status again') . '</button></form>'
-        . ($cat && strtoupper($cat) === 'MARKETING' ? '<p class="adm-muted" style="margin:8px 0 0">Meta filed it as Marketing (about ₹1.02 per message with GST instead of ₹0.14).</p>' : '') . '</section></div>';
+        . wa_fl_admin_tpls($pdo, $csrf) . '</div>';
     echo '<section class="adm-card"><div class="adm-card-head"><div><h2>Settings</h2><p>Changes apply to the next form lead.</p></div></div>'
         . '<form method="post" style="display:flex;flex-direction:column;gap:16px">' . $csrf . '<input type="hidden" name="do" value="wafl">'
         . '<label class="adm-toggle-card"><span class="adm-switch"><input type="checkbox" name="fl_enabled" value="1"' . (wa_fl_set($pdo, 'fl_enabled') === '1' ? ' checked' : '') . '><i></i></span>'
@@ -265,7 +356,7 @@ function wa_fl_admin(PDO $pdo, callable $self){
     foreach ($L as $r) {
         $msg = $ms[(int)$r['wa_msg']] ?? null; $dl = $msg ? ' · ' . ($msg['status'] === 'read' ? 'Read' : ucfirst($msg['status'])) : '';
         echo '<tr><td><b>' . e($r['name']) . '</b><br><small class="adm-muted">#L' . (int)$r['id'] . ' · ' . e(date('j M, g:i A', strtotime($r['created_at']))) . '</small></td><td>' . e(lp_services()[$r['svc']]['short'] ?? $r['svc']) . '</td>'
-            . '<td>' . e($stateTxt[$r['wa_state']] ?? $r['wa_state']) . e($dl) . ($msg && $msg['error'] ? '<br><small class="adm-muted">' . e(mb_substr($msg['error'], 0, 90)) . '</small>' : '')
+            . '<td>' . e($stateTxt[$r['wa_state']] ?? $r['wa_state']) . e($dl) . ($msg && $msg['error'] ? '<br><small class="adm-muted">' . (strpos($msg['error'], '131026') !== false ? 'Not delivered: the number may not use WhatsApp. Please call instead (no charge).' : e(mb_substr($msg['error'], 0, 90))) . '</small>' : '')
             . ($r['wa_cid'] ? '<br><a href="' . e(adm_url('dashboard', ['go' => 'wa-inbox', 'c' => (int)$r['wa_cid']])) . '">Open chat</a>' : '') . '</td>'
             . '<td>' . e($r['wa_lang'] ? wa_fl_lang_name($r['wa_lang']) : '–') . '</td><td>' . e($r['wa_slot'] ?: '–') . '</td><td><span class="lpa-st ' . e($r['status']) . '">' . e($r['status']) . '</span></td>'
             . '<td><form method="post" class="adm-inline-form">' . $csrf . '<input type="hidden" name="do" value="wadeal"><input type="hidden" name="id" value="' . (int)$r['id'] . '"><input name="deal_value" inputmode="numeric" aria-label="Amount won in rupees" value="' . e($r['deal_value'] ? (string)$r['deal_value'] : '') . '" placeholder="Amount" style="width:96px"><button class="adm-btn adm-btn-soft">Save</button></form></td></tr>';
