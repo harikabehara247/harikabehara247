@@ -159,7 +159,7 @@ function wa_fl_send(PDO $pdo, $leadId){
         if ($new) {
             $comp[] = ['type' => 'button', 'sub_type' => 'url', 'index' => '3', 'parameters' => [['type' => 'text', 'text' => wa_fl_slug($L['svc'])]]];
             $W = wa_fl_tpls()['hv_enquiry_welcome'];
-            $log = $W['header'] . "\n\n" . str_replace(['{{1}}', '{{2}}'], [$first, $svc], $W['body']) . "\n[English] [Telugu] [Hindi] [View plans and pricing] [See sample designs]";
+            $log = '*' . $W['header'] . "*\n\n" . str_replace(['{{1}}', '{{2}}'], [$first, $svc], $W['body']) . "\n[English] [Telugu] [Hindi] [View plans and pricing] [See sample designs]";
         } else $log = str_replace(['{{1}}', '{{2}}'], [$first, $svc], wa_fl_tpl_body()) . "\n[English] [Telugu] [Hindi]";
         $tpl = ['name' => $new ? 'hv_enquiry_welcome' : wa_fl_set($pdo, 'fl_tpl'), 'language' => ['code' => 'en'], 'components' => $comp];
         $r = wa_send($pdo, $c, ['type' => 'template', 'template' => $tpl], WA_FL_AUTHOR, $log, 'template');
