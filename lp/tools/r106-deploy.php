@@ -3,9 +3,10 @@
    Anchor-checked and idempotent: every patch is applied only when its anchor appears exactly once, and skipped when
    the r106 marker is already there. Backups go to _hv_export_c3cafe373629b93c/backup-r106/. */
 $commit = preg_replace('/[^a-f0-9]/', '', $argv[1] ?? ''); if (strlen($commit) < 7) exit("commit?\n");
-$root = getcwd(); $bk = $root . '/_hv_export_c3cafe373629b93c/backup-r106'; @mkdir($bk, 0755, true);
+$root = getcwd(); $bk = ''; 
 $out = [];
-function bk($rel){ global $root, $bk; $s = $root . '/' . $rel; $d = $bk . '/' . str_replace('/', '__', $rel); if (is_file($s) && !is_file($d)) copy($s, $d); }
+/* STAGE ONLY: patched copies go to /tmp/r106/stage/<rel>; the shell lints them and copies them into place (exec() is disabled here) */
+function stage($rel, $content){ $d = '/tmp/r106/stage/' . $rel; @mkdir(dirname($d), 0755, true); file_put_contents($d, $content); }
 function patch($rel, array $pairs){
     global $root, $out; $f = $root . '/' . $rel; $s = file_get_contents($f); if ($s === false) { $out[] = "MISSING $rel"; return false; }
     $new = $s; $ok = true;
@@ -14,19 +15,14 @@ function patch($rel, array $pairs){
         $n = substr_count($new, $anchor); if ($n !== 1) { $out[] = "ANCHOR x$n in $rel: " . substr($anchor, 0, 60); $ok = false; continue; }
         $new = str_replace($anchor, $repl, $new); $out[] = "patched $rel";
     }
-    if ($ok && $new !== $s) {
-        if (substr($rel, -4) === '.php') { $t = sys_get_temp_dir() . '/r106-' . str_replace('/', '_', $rel); file_put_contents($t, $new); exec('php -l ' . escapeshellarg($t) . ' 2>&1', $l, $rc); if ($rc !== 0) { $out[] = "LINT FAIL $rel, not written"; return false; } }
-        bk($rel); file_put_contents($f, $new);
-    }
+    if ($ok && $new !== $s) stage($rel, $new);
     if (!$ok) $out[] = "NOT WRITTEN $rel";
     return $ok;
 }
 /* 1. new module */
 $src = @file_get_contents("https://raw.githubusercontent.com/harikabehara247/harikabehara247/$commit/lp/wa-core/formflow.php");
 if (!$src || strpos($src, 'function wa_fl_send') === false) exit("download failed\n");
-$tmp = sys_get_temp_dir() . '/r106-formflow.php'; file_put_contents($tmp, $src);
-exec('php -l ' . escapeshellarg($tmp) . ' 2>&1', $lint, $rc); if ($rc !== 0) exit("lint failed: " . implode(' ', $lint) . "\n");
-bk('wa-core/formflow.php'); copy($tmp, $root . '/wa-core/formflow.php'); $out[] = 'copied wa-core/formflow.php';
+stage('wa-core/formflow.php', $src); $out[] = 'staged wa-core/formflow.php';
 
 /* 2. agent: load the module, hand its replies to it first */
 patch('wa-core/lib.php', [
@@ -49,6 +45,5 @@ patch('assets/lp/promo.js', [
 ]);
 /* 6. consent line style for the hero quick form */
 $css = $root . '/assets/lp/lp2.css';
-if (strpos((string)file_get_contents($css), '.w2-quick-fine') === false) { bk('assets/lp/lp2.css'); file_put_contents($css, "\n/* r106 consent line */\n.w2-quick-fine{grid-column:1/-1;margin:0 8px 2px;font-size:12px;line-height:1.45;color:var(--mut)}\n", FILE_APPEND); $out[] = 'appended lp2.css'; }
-foreach (['wa-core/lib.php', 'lp-core/lp.php', 'lp-core/admin.php', 'wa-core/formflow.php'] as $rel) { exec('php -l ' . escapeshellarg($root . '/' . $rel) . ' 2>&1', $l, $rc); $out[] = "lint $rel: " . ($rc === 0 ? 'ok' : 'FAIL'); $l = []; }
+$cs = (string)file_get_contents($css); if (strpos($cs, '.w2-quick-fine') === false) { stage('assets/lp/lp2.css', $cs . "\n/* r106 consent line */\n.w2-quick-fine{grid-column:1/-1;margin:0 8px 2px;font-size:12px;line-height:1.45;color:var(--mut)}\n"); $out[] = 'staged lp2.css'; }
 echo implode("\n", $out), "\n";
