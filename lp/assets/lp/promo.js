@@ -57,9 +57,9 @@
       + '<div class="hvp-chip">' + ic('mail') + '<span><b>New enquiry</b>from your website</span></div></div>';
   }
   function form(k, place, waOk) {
-    return '<form class="hvp-form" novalidate data-k="' + k + '"><div class="hvp-f2"><label><span class="hvp-sr">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Your name"></label><label><span class="hvp-sr">Mobile number</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="14" placeholder="Mobile number"></label></div>'
-      + '<input class="hvp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="hvp-btn" type="submit"><span>Get my free quote</span>' + ic('arrow') + '</button><p class="hvp-msg" role="status"></p>'
-      + '<p class="hvp-fine">' + ic('lock') + 'Paid service by H View · you agree to a WhatsApp message or call about this enquiry' /* r106 */ + '</p></form>';
+    return '<form class="hvp-form" novalidate data-k="' + k + '"><div class="hvp-f2"><label><span class="hvp-sr">Business name</span><input name="business" autocomplete="organization" required maxlength="80" placeholder="Business or shop name"></label><label><span class="hvp-sr">Mobile number</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="14" placeholder="Mobile number"></label></div>'
+      + '<input class="hvp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="hvp-btn" type="submit"><span>Get a business quote</span>' + ic('arrow') + '</button><p class="hvp-msg" role="status"></p>'
+      + '<p class="hvp-fine">' + ic('lock') + 'For business enquiries only, not a sign-in. We may call or WhatsApp you about it.' /* r106, r113 */ + '</p></form>';
   }
 
   /* ---------- show / close */
@@ -79,7 +79,7 @@
       var t = e.target;
       if (t.closest('[data-x]')) { e.preventDefault(); close('x'); return; }
       var go = t.closest('[data-go]'); if (go) { send(box.getAttribute('data-k'), 'pop_click', kind); return; }
-      var pick = t.closest('[data-pick]'); if (pick) { var k = pick.getAttribute('data-pick'); box.setAttribute('data-k', k); [].forEach.call(box.querySelectorAll('[data-pick]'), function (b) { var on = b === pick; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); fill(k); }
+      var pick = t.closest('[data-pick]'); if (pick) { var k = pick.getAttribute('data-pick'); box.setAttribute('data-k', k); box.setAttribute('data-picked', '1'); var pm = box.querySelector('.hvp-msg'); if (pm && pm.getAttribute('data-need-pick')) { pm.textContent = ''; pm.className = 'hvp-msg'; pm.removeAttribute('data-need-pick'); } [].forEach.call(box.querySelectorAll('[data-pick]'), function (b) { var on = b === pick; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); fill(k); }
     });
     if (back) back.addEventListener('click', function () { close('backdrop'); });
     box.addEventListener('submit', submit); d.addEventListener('keydown', onKey);
@@ -93,26 +93,26 @@
     e.preventDefault(); var f = e.target; if (!f.classList.contains('hvp-form')) return;
     var k = box.getAttribute('data-k'), msg = f.querySelector('.hvp-msg'), btn = f.querySelector('button'), el = f.elements;
     var ph = el.phone.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, ''), bad = null;
-    [el.name, el.phone].forEach(function (x) { x.classList.remove('is-bad'); });
-    if (el.name.value.trim().length < 2) bad = [el.name, 'Please enter your name.']; else if (!/^[6-9]\d{9}$/.test(ph)) bad = [el.phone, 'Please enter a valid 10-digit mobile number.'];
+    [el.business, el.phone].forEach(function (x) { x.classList.remove('is-bad'); });
+    if (box.querySelector('[data-pick]') && box.getAttribute('data-picked') !== '1') { msg.className = 'hvp-msg err'; msg.textContent = 'Please choose what you need: Website, CRM or ERP.'; msg.setAttribute('data-need-pick', '1'); var p0 = box.querySelector('[data-pick]'); if (p0) p0.focus(); return; }
+    if (el.business.value.trim().length < 2) bad = [el.business, 'Please enter your business or shop name.']; else if (!/^[6-9]\d{9}$/.test(ph)) bad = [el.phone, 'Please enter a valid 10-digit mobile number.'];
     if (bad) { bad[0].classList.add('is-bad'); bad[0].focus(); msg.className = 'hvp-msg err'; msg.textContent = bad[1]; return; }
     btn.disabled = true; msg.className = 'hvp-msg'; msg.textContent = 'Sending…';
     (tok ? Promise.resolve(tok) : getTok()).then(function (j) {
       if (!j || !j.csrf) throw new Error('Could not connect. Please try again.');
       var t = j.now - Math.max(3, Math.round((Date.now() - tokAt) / 1000)) - 1;
-      return fetch('/lp/api/lead', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ svc: k, csrf: j.csrf, t: t, sid: sid, name: el.name.value, phone: ph, website: el.website.value, via: 'popup', src: 'hview-site', med: kind, cmp: 'popup',
+      return fetch('/lp/api/lead', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ svc: k, csrf: j.csrf, t: t, sid: sid, name: el.business.value, business: el.business.value, page: path.slice(0, 160), phone: ph, website: el.website.value, via: 'popup', src: 'hview-site', med: kind, cmp: 'popup',
         need: 'Pop-up on ' + (kind === 'blog' ? 'article' : kind === 'ix' ? 'interactive page' : 'site page'), message: 'Page: ' + (d.title || '').slice(0, 140) + ' (' + path.slice(0, 120) + ')' }) })
         .then(function (r) { return r.json().catch(function () { return { error: 'Unexpected response (' + r.status + ')' }; }).then(function (x) { if (!r.ok || x.error) throw new Error(x.error || 'Could not send'); return x; }); });
     }).then(function (x) {
       send(k, 'pop_lead', kind);
-      var first = esc(el.name.value.trim().split(' ')[0]);
-      f.outerHTML = '<div class="hvp-done"><div class="hvp-tick">' + ic('check') + '</div><b>Thank you, ' + first + '!</b><p>Our team will call you on ' + ph.slice(0, 5) + ' ' + ph.slice(5) + ' (' + esc(C.hours) + '). Ref #L' + (+x.id) + '.</p>'
+      f.outerHTML = '<div class="hvp-done"><div class="hvp-tick">' + ic('check') + '</div><b>Thank you!</b><p>Our team will call you on ' + ph.slice(0, 5) + ' ' + ph.slice(5) + ' (' + esc(C.hours) + '). Ref #L' + (+x.id) + '.</p>'
         + (kind !== 'ix' && x.wa ? '<a class="hvp-wa" href="' + esc(x.wa) + '" target="_blank" rel="noopener">' + WA + 'Continue on WhatsApp</a>' : '') + '</div>';
     }).catch(function (er) { btn.disabled = false; msg.className = 'hvp-msg err'; msg.textContent = er.message; });
   }
   function head(k) { var s = C.svcs[k]; return '<div class="hvp-kick"><span class="hvp-dot"></span>H View Digital Solutions</div><h3 data-h>' + gh(s.h) + '</h3><p class="hvp-p" data-p>' + esc(s.p) + '</p>'; }
   var PIC = { web: 'monitor', crm: 'users', erp: 'layers' };
-  function picks(k) { var h = '<div class="hvp-picks" role="group" aria-label="Choose a service">'; for (var x in C.svcs) h += '<button type="button" class="hvp-pick' + (x === k ? ' is-on' : '') + '" data-pick="' + x + '" aria-pressed="' + (x === k) + '">' + ic(PIC[x]) + '<b>' + esc(C.svcs[x].short) + '</b><small>from ' + esc(C.svcs[x].price) + '</small></button>'; return h + '</div>'; }
+  function picks(k) { var h = '<div class="hvp-picks" role="group" aria-label="Choose a service">'; for (var x in C.svcs) h += '<button type="button" class="hvp-pick" data-pick="' + x + '" aria-pressed="false">' + ic(PIC[x]) + '<b>' + esc(C.svcs[x].short) + '</b><small>from ' + esc(C.svcs[x].price) + '</small></button>'; return h + '</div>'; }
   function confetti() { if (RM) return ''; var h = '<div class="hvp-confetti" aria-hidden="true">'; for (var i = 0; i < 18; i++) h += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * .6).toFixed(2) + 's;--r:' + Math.round(Math.random() * 360) + 'deg;--c:' + ['#1E4CFF', '#D81B76', '#6553D9', '#7C9BFF', '#F28AB9'][i % 5] + '"></i>'; return h + '</div>'; }
 
   function show() {
@@ -138,7 +138,7 @@
       }
       hid = [].filter.call(d.querySelectorAll('.hva-nudge.is-on'), seen); hid.forEach(function (n) { n.style.visibility = 'hidden'; });
       d.body.appendChild(box); wire(k); send(k, 'pop_view', kind);
-      requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add('is-in'); if (back) back.classList.add('is-in'); if (kind === 'page') { var i = box.querySelector('input[name=name]'); if (i && W.innerWidth > 720) i.focus({ preventScroll: true }); } }); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { box.classList.add('is-in'); if (back) back.classList.add('is-in'); if (kind === 'page') { var i = box.querySelector('input[name=business]'); if (i && W.innerWidth > 720) i.focus({ preventScroll: true }); } }); });
     });
   }
 

@@ -7,6 +7,7 @@
  * /lp/dashboard          → Admin › Landing pages (r100): visits, clicks, WhatsApp, calls, forms, leads, spend → CPC/CPL
  * ===================================================================== */
 require_once __DIR__ . '/content.php';
+require_once __DIR__ . '/leads.php'; /* r113 lead tracker */
 
 function lp_route(PDO $pdo, $path){
     $p = trim((string)$path, '/');
@@ -80,6 +81,7 @@ function lp_api_lead(PDO $pdo){
     $err = [];
     if (mb_strlen($name) < 2) $err['name'] = 'Please enter your name.';
     if (!preg_match('/^[6-9]\d{9}$/', $phone)) $err['phone'] = 'Please enter a valid 10-digit mobile number.';
+    if (($in['via'] ?? '') === 'popup' && mb_strlen(lp_clean($in['business'] ?? '', 120)) < 2) $err['business'] = 'Please enter your business name.'; /* r113: pop-up is for business enquiries only */
     if ($err) lp_json(['error' => reset($err), 'fields' => $err], 422);
     $ip = lp_ip_hash(); $q = $pdo->prepare('SELECT COUNT(*) FROM hv_lp_leads WHERE ip_hash = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)'); $q->execute([$ip]);
     if ((int)$q->fetchColumn() >= 5) lp_json(['error' => 'We already have your details. Our team will contact you soon.'], 429);
@@ -94,10 +96,11 @@ function lp_api_lead(PDO $pdo){
     } else {
         $pdo->prepare('INSERT INTO hv_lp_leads (svc, name, phone, email, business, city, need, budget, message, via, src, med, cmp, sid, ip_hash, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),NOW())')->execute($row);
         $id = (int)$pdo->lastInsertId();
+        try { lp_leads_migrate($pdo); $pg = lp_clean($in['page'] ?? '', 160); if ($pg !== '') $pdo->prepare('UPDATE hv_lp_leads SET page = ? WHERE id = ?')->execute([$pg, $id]); } catch (Throwable $e) { error_log('LP page: ' . $e->getMessage()); } /* r113 */
         try { require_once dirname(__DIR__) . '/wa-core/lib.php'; if (function_exists('wa_fl_after_lead')) wa_fl_after_lead($pdo, $id); } catch (Throwable $e) { error_log('LP wa: ' . $e->getMessage()); } /* r106 */
         try {
             $f = dirname(__DIR__) . '/admin-core/notify.php'; if (is_file($f)) require_once $f;
-            if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name, $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9], '/admin/?m=dashboard&go=landing-pages&tab=leads');
+            if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name, $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9] . "\nPlease call within 30 minutes and log the call in the lead tracker.", '/admin/?m=dashboard&go=landing-pages&tab=leads');
         } catch (Throwable $e) { error_log('LP notify: ' . $e->getMessage()); }
     }
     $wa = 'https://wa.me/' . lp_phone($pdo) . '?text=' . rawurlencode('Hi H View 👋 I am ' . $name . '. I just sent an enquiry for ' . $S['wa'] . ' (ref #L' . $id . '). [' . $S['tag'] . ']');

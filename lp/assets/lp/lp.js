@@ -62,9 +62,10 @@
       $$('.is-bad', form).forEach(function (x) { x.classList.remove('is-bad'); });
       var ph = f.phone.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, ''), bad = null;
       if (f.name.value.trim().length < 2) bad = [f.name, 'Please enter your name.']; else if (!/^[6-9]\d{9}$/.test(ph)) bad = [f.phone, 'Please enter a valid 10-digit mobile number.'];
+      else if (f.need && f.need.options && f.need.options.length > 1 && !f.need.value) bad = [f.need, 'Please choose what you need.']; /* r113 */
       if (bad) { bad[0].classList.add('is-bad'); bad[0].focus(); msg.className = 'lp-form-msg err'; msg.textContent = bad[1]; send('form_error', bad[0].name); return; }
       btn.disabled = true; btn.style.opacity = .7; msg.className = 'lp-form-msg'; msg.textContent = 'Sending…';
-      lead({ name: f.name.value, phone: ph, business: f.business.value, city: f.city.value, need: f.need.value, budget: f.budget.value, message: f.message.value, website: f.website.value, via: 'form' })
+      lead({ name: f.name.value, phone: ph, business: f.business.value, city: f.city.value, need: f.need.value, budget: f.budget.value, message: f.message.value, website: f.website.value, via: 'form', page: location.pathname.slice(0, 160) })
         .then(function (j) { send('lead', 'form'); form.innerHTML = '<div class="lp-done"><div class="lp-done-ic">✅</div><h3>Thank you, ' + esc(f.name.value.split(' ')[0]) + '!</h3><p>We have your enquiry. Our team will call you on ' + ph.slice(0, 5) + ' ' + ph.slice(5) + ' (Mon–Sat, 10 am–7 pm).</p><a class="lp-btn lp-btn-wa" href="' + esc(j.wa) + '" target="_blank" rel="noopener" data-lp-ev="wa" data-x="after-form">Continue on WhatsApp</a></div>'; })
         .catch(function (er) { btn.disabled = false; btn.style.opacity = 1; msg.className = 'lp-form-msg err'; msg.textContent = er.message; send('form_error', 'server'); });
     });

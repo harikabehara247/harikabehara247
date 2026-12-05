@@ -106,7 +106,7 @@
       var utm = {}; try { utm = JSON.parse(ss('lp_utm') || '{}'); } catch (er) {}
       btn.disabled = true; msg.className = 'w2-quick-msg'; msg.textContent = 'Sending…';
       fetch('/lp/api/lead', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ svc: C.svc || 'web', csrf: C.csrf, t: t0, sid: ss('lp_sid') || '', name: f.name.value, phone: ph, website: f.website.value, via: 'form', need: 'Quick quote (hero)', src: utm.src || (d.referrer ? '' : 'direct'), med: utm.med || '', cmp: utm.cmp || '' }) })
+        body: JSON.stringify({ svc: C.svc || 'web', csrf: C.csrf, t: t0, sid: ss('lp_sid') || '', name: f.name.value, phone: ph, website: f.website.value, via: 'form', page: location.pathname.slice(0, 160), need: 'Quick quote (hero)', src: utm.src || (d.referrer ? '' : 'direct'), med: utm.med || '', cmp: utm.cmp || '' }) })
         .then(function (r) { return r.json().catch(function () { return { error: 'Unexpected response (' + r.status + ')' }; }).then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'Could not send'); return j; }); })
         .then(function (j) { beacon('lead', 'hero');
           q.classList.add('is-done');

@@ -15,9 +15,9 @@ function lp_promo_tag(PDO $pdo){
     $on = []; foreach (['blog' => 'lp_pop_blog', 'ix' => 'lp_pop_ix', 'page' => 'lp_pop_page', 'inart' => 'lp_ad_inart'] as $k => $key) $on[$k] = (string)setting_value($pdo, $key, '1') !== '0';
     if (!array_filter($on)) return '';
     $pitch = [
-        'web' => ['A Website That Brings You More Enquiries', 'Choose a service and share your number. We’ll call with a clear quote.', ['Mobile-first design', 'Enquiry form + WhatsApp', 'Google-ready SEO basics']],
-        'crm' => ['Turn More Enquiries Into Customers', 'Choose a service and share your number. We’ll call with a clear quote.', ['Lead pipeline & reminders', 'WhatsApp & call log', 'Reports for your team']],
-        'erp' => ['Billing And Stock, In One Place', 'Choose a service and share your number. We’ll call with a clear quote.', ['GST invoices in seconds', 'Stock & low-stock alerts', 'Payments & daily reports']],
+        'web' => ['A Website That Brings You More Enquiries', 'For business owners: pick a service and we’ll call you with a clear quote.', ['Mobile-first design', 'Enquiry form + WhatsApp', 'Google-ready SEO basics']],
+        'crm' => ['Turn More Enquiries Into Customers', 'For business owners: pick a service and we’ll call you with a clear quote.', ['Lead pipeline & reminders', 'WhatsApp & call log', 'Reports for your team']],
+        'erp' => ['Billing And Stock, In One Place', 'For business owners: pick a service and we’ll call you with a clear quote.', ['GST invoices in seconds', 'Stock & low-stock alerts', 'Payments & daily reports']],
     ];
     $photos = [
         'web' => ['/uploads/lp/web/popup-website-work.jpg', '/uploads/lp/web/website-shop-owner-20261203-fe0699.jpg'],
