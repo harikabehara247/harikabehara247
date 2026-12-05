@@ -9,3 +9,4 @@
 .hvp-wish .hvp-ic{width:14px;height:14px}
 @media (min-width:641px){.hvp-page{height:min(600px,calc(100dvh - 40px))}}
 @media (max-width:640px){.hvp .hvp-form .hvp-ok{font-size:12px;padding:8px 10px}}
+@media (min-width:641px){.hvp-page{height:min(612px,calc(100dvh - 40px))}} /* r115b */
