@@ -1,0 +1,11 @@
+
+/* r115: business-enquiry tick box, and a way out for people making a wish */
+.hvp .hvp-form .hvp-ok{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border:1.5px solid #f2d39a;border-radius:13px;background:#fff8ec;color:var(--ink);font:500 12.5px/1.42 'Inter',sans-serif;cursor:pointer;text-align:left}
+.hvp .hvp-form .hvp-ok input{flex:none;width:18px!important;height:18px!important;min-width:18px;margin:1px 0 0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;accent-color:#1e4cff;cursor:pointer}
+.hvp .hvp-form .hvp-ok b{font-weight:700;color:#b42318}
+.hvp .hvp-form .hvp-ok:has(input.is-bad){border-color:var(--hp);box-shadow:0 0 0 4px rgba(216,27,118,.12)}
+.hvp .hvp-form .hvp-ok:has(input:checked){border-color:#9db4ff;background:#f1f5ff}
+.hvp-wish{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:10px 0 0;padding:6px;border:0;background:none;color:var(--hb);font:600 13px 'Inter',sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hvp-wish .hvp-ic{width:14px;height:14px}
+@media (min-width:641px){.hvp-page{height:min(600px,calc(100dvh - 40px))}}
+@media (max-width:640px){.hvp .hvp-form .hvp-ok{font-size:12px;padding:8px 10px}}

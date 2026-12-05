@@ -84,6 +84,7 @@ function lp_api_lead(PDO $pdo){
     $slot = null; /* r114: the pop-up books a call: email, requirement, date and a one-hour slot are required */
     if (($in['via'] ?? '') === 'popup') {
         if (!$email) $err['email'] = 'Please enter a valid email address.';
+        if (empty($in['biz_ok'])) $err['biz_ok'] = 'Please tick the box to confirm this is a business enquiry, not a wish or greeting.'; /* r115 */
         $cd = (string)($in['call_date'] ?? ''); $ch = (int)($in['call_hour'] ?? 0); $ct = preg_match('/^\d{4}-\d{2}-\d{2}$/', $cd) ? strtotime($cd . ' ' . sprintf('%02d', $ch) . ':00:00') : false;
         if (!$ct || $ch < 10 || $ch > 18) $err['slot'] = 'Please choose a date and time for the call.';
         elseif (date('w', $ct) === '0') $err['slot'] = 'We call Monday to Saturday. Please choose another day.';

@@ -72,6 +72,7 @@
       + '<label><span class="hvp-sr">Your requirement</span><select name="need" required>' + opts + '</select></label>'
       + '<p class="hvp-when">When should we call you? <small>Mon–Sat, 10 am–7 pm</small></p>'
       + '<div class="hvp-f2 hvp-row2"><label><span class="hvp-sr">Call date</span><input name="call_date" type="date" required></label><label><span class="hvp-sr">Call time</span><select name="call_hour" required><option value="" selected disabled>Select time</option></select></label></div>'
+      + '<label class="hvp-ok"><input type="checkbox" name="biz_ok" required><span>I need a <b>paid</b> website, CRM or ERP for my business. This is <b>not</b> for making a birthday wish or greeting.</span></label>' /* r115 */
       + '<input class="hvp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="hvp-btn" type="submit"><span>Schedule a free call</span>' + ic('arrow') + '</button><p class="hvp-msg" role="status"></p>'
       + '<p class="hvp-fine">' + ic('lock') + 'For business enquiries only, not a sign-in. We may call, WhatsApp or email you about it.' /* r106, r114 */ + '</p></form>';
   }
@@ -120,7 +121,7 @@
     e.preventDefault(); var f = e.target; if (!f.classList.contains('hvp-form')) return;
     var msg = f.querySelector('.hvp-msg'), btn = f.querySelector('button'), el = f.elements, k = el.need.value;
     var ph = el.phone.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, ''), bad = null, dt = dayOf(el.call_date.value);
-    [el.name, el.email, el.phone, el.need, el.call_date, el.call_hour].forEach(function (x) { x.classList.remove('is-bad'); });
+    [el.name, el.email, el.phone, el.need, el.call_date, el.call_hour, el.biz_ok].forEach(function (x) { x.classList.remove('is-bad'); });
     if (el.name.value.trim().length < 2) bad = [el.name, 'Please enter your name.'];
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(el.email.value.trim())) bad = [el.email, 'Please enter a valid email address.'];
     else if (!/^[6-9]\d{9}$/.test(ph)) bad = [el.phone, 'Please enter a valid 10-digit mobile number.'];
@@ -128,6 +129,7 @@
     else if (!dt) bad = [el.call_date, 'Please choose a date for the call.'];
     else if (dt.getDay() === 0) bad = [el.call_date, 'We call Monday to Saturday. Please choose another day.'];
     else if (!el.call_hour.value) bad = [el.call_hour, 'Please choose a time for the call.'];
+    else if (!el.biz_ok.checked) bad = [el.biz_ok, 'Please tick the box to confirm this is a business enquiry. To make a wish or greeting, close this form.'];
     if (bad) { bad[0].classList.add('is-bad'); bad[0].focus(); msg.className = 'hvp-msg err'; msg.textContent = bad[1]; return; }
     box.setAttribute('data-k', k);
     btn.disabled = true; msg.className = 'hvp-msg'; msg.textContent = 'Sending…';
@@ -135,7 +137,7 @@
       if (!j || !j.csrf) throw new Error('Could not connect. Please try again.');
       var t = j.now - Math.max(3, Math.round((Date.now() - tokAt) / 1000)) - 1;
       return fetch('/lp/api/lead', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ svc: k, csrf: j.csrf, t: t, sid: sid, name: el.name.value, email: el.email.value.trim(), page: path.slice(0, 160), phone: ph, website: el.website.value, via: 'popup', src: 'hview-site', med: kind, cmp: 'popup',
-        need: NEED[k], call_date: el.call_date.value, call_hour: el.call_hour.value, message: 'Pop-up on ' + (kind === 'blog' ? 'article' : kind === 'ix' ? 'interactive page' : 'site page') + ': ' + (d.title || '').slice(0, 140) + ' (' + path.slice(0, 120) + ')' }) })
+        need: NEED[k], biz_ok: el.biz_ok.checked ? 1 : 0, call_date: el.call_date.value, call_hour: el.call_hour.value, message: 'Pop-up on ' + (kind === 'blog' ? 'article' : kind === 'ix' ? 'interactive page' : 'site page') + ': ' + (d.title || '').slice(0, 140) + ' (' + path.slice(0, 120) + ')' }) })
         .then(function (r) { return r.json().catch(function () { return { error: 'Unexpected response (' + r.status + ')' }; }).then(function (x) { if (!r.ok || x.error) throw new Error(x.error || 'Could not send'); return x; }); });
     }).then(function (x) {
       send(k, 'pop_lead', kind);
@@ -161,7 +163,7 @@
         box.innerHTML = x + '<div class="hvp-top"><i class="hvp-b1"></i><i class="hvp-b2"></i><div data-art>' + art(k) + '</div><span class="hvp-price" data-price>From <b>' + esc(C.svcs[k].price) + '</b></span></div><div class="hvp-body">' + head(k) + form(k, kind) + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See plans &amp; examples ' + ic('arrow') + '</a></div>';
       } else if (kind === 'ix') {
         box.className = 'hvp hvp-ix'; box.setAttribute('aria-label', 'H View paid services'); box.setAttribute('aria-modal', 'false');
-        box.innerHTML = x + confetti() + '<div class="hvp-body"><span class="hvp-paid">Paid service</span>' + head(k) + form(k, kind) + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See plans &amp; examples ' + ic('arrow') + '</a></div>';
+        box.innerHTML = x + confetti() + '<div class="hvp-body"><span class="hvp-paid">Paid service</span>' + head(k) + form(k, kind) + '<button type="button" class="hvp-wish" data-x>Here to make a wish or greeting? Close this and continue ' + ic('arrow') + '</button>' + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See plans &amp; examples ' + ic('arrow') + '</a></div>';
       } else {
         box.className = 'hvp hvp-page'; box.setAttribute('aria-label', 'Offer from H View'); box.setAttribute('aria-modal', 'true');
         back = d.createElement('div'); back.className = 'hvp-back';
