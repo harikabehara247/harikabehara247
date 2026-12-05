@@ -11,16 +11,20 @@ function lp_promo_tag(PDO $pdo){
     static $done = false; if ($done) return ''; $done = true;
     $path = strtolower((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
     if (preg_match('#^/(admin|account|login|signin|sign-in|register|checkout|pay|payment|order|orders|cart|my|wp-|lp/|business|business-staging|bs/)#', $path)) return '';
-    if (preg_match('#^/(website|crm|erp)-development/?$#', $path)) return '';
     if (preg_match('#^/interactive/[^/]+/(order|pay|payment|checkout|view|w|r|for)(/|$)#', $path)) return '';
     $on = []; foreach (['blog' => 'lp_pop_blog', 'ix' => 'lp_pop_ix', 'page' => 'lp_pop_page', 'inart' => 'lp_ad_inart'] as $k => $key) $on[$k] = (string)setting_value($pdo, $key, '1') !== '0';
     if (!array_filter($on)) return '';
     $pitch = [
-        'web' => ['Get a website that brings enquiries', 'A fast, mobile-first website on your own domain that turns visitors into enquiries.', ['Mobile-first design', 'Enquiry form + WhatsApp', 'Google-ready SEO basics']],
-        'crm' => ['Never lose a lead again', 'A CRM made for how you sell: every enquiry, follow-up and payment in one place.', ['Lead pipeline & reminders', 'WhatsApp & call log', 'Reports for your team']],
-        'erp' => ['GST billing, stock and accounts in one place', 'Billing software built for your business: GST invoices, inventory, payments and reports.', ['GST invoices in seconds', 'Stock & low-stock alerts', 'Payments & daily reports']],
+        'web' => ['A Website That Brings You More Enquiries', 'Choose a service and share your number. We’ll call with a clear quote.', ['Mobile-first design', 'Enquiry form + WhatsApp', 'Google-ready SEO basics']],
+        'crm' => ['Turn More Enquiries Into Customers', 'Choose a service and share your number. We’ll call with a clear quote.', ['Lead pipeline & reminders', 'WhatsApp & call log', 'Reports for your team']],
+        'erp' => ['Billing And Stock, In One Place', 'Choose a service and share your number. We’ll call with a clear quote.', ['GST invoices in seconds', 'Stock & low-stock alerts', 'Payments & daily reports']],
     ];
-    $svcs = []; foreach (lp_services() as $k => $s) $svcs[$k] = ['short' => $s['short'], 'name' => $s['name'], 'price' => '₹' . number_format($s['price']), 'url' => '/' . $s['slug'] . '/', 'h' => $pitch[$k][0], 'p' => $pitch[$k][1], 'pts' => $pitch[$k][2]];
+    $photos = [
+        'web' => ['/uploads/lp/web/popup-website-work.jpg', '/uploads/lp/web/website-shop-owner-20261203-fe0699.jpg'],
+        'crm' => ['/uploads/lp/web/popup-crm-team.jpg', '/uploads/lp/web/crm-team-20261203-da2685.jpg'],
+        'erp' => ['/uploads/lp/web/popup-erp-stock.jpg', '/uploads/lp/web/erp-distributor-20261203-83ed80.jpg'],
+    ];
+    $svcs = []; foreach (lp_services() as $k => $s) $svcs[$k] = ['short' => $s['short'], 'name' => $s['name'], 'price' => '₹' . number_format($s['price']), 'url' => '/' . $s['slug'] . '/', 'h' => $pitch[$k][0], 'p' => $pitch[$k][1], 'pts' => $pitch[$k][2], 'photo' => $photos[$k][0] ?? '', 'fallback' => $photos[$k][1] ?? ''];
     $cfg = ['on' => $on, 'svcs' => $svcs, 'hours' => 'Mon–Sat, 10 am–7 pm'];
     $f = dirname(__DIR__) . '/assets/lp/promo.js'; $v = is_file($f) ? filemtime($f) : 1;
     $fc = dirname(__DIR__) . '/assets/lp/promo.css'; $vc = is_file($fc) ? filemtime($fc) : 1;

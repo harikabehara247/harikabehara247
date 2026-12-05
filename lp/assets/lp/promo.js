@@ -1,5 +1,5 @@
 /* H View site offers (r100): blog slide-in, interactive celebration card, page offer, in-article poster banner.
-   One pop-up per visit at most; snoozed 2 days after closing, 30 days after sending details. Tracks to /lp/api/ev. */
+   Popup opens on every page load after 3 seconds or when visitors reach halfway. Tracks to /lp/api/ev. */
 (function () {
   'use strict';
   var C = window.HVP; if (!C || !C.svcs) return;
@@ -59,17 +59,17 @@
   function form(k, place, waOk) {
     return '<form class="hvp-form" novalidate data-k="' + k + '"><div class="hvp-f2"><label><span class="hvp-sr">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Your name"></label><label><span class="hvp-sr">Mobile number</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="14" placeholder="Mobile number"></label></div>'
       + '<input class="hvp-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="hvp-btn" type="submit"><span>Get my free quote</span>' + ic('arrow') + '</button><p class="hvp-msg" role="status"></p>'
-      + '<p class="hvp-fine">' + ic('lock') + 'Paid service by H View · free consultation · we call ' + esc(C.hours) + '</p></form>';
+      + '<p class="hvp-fine">' + ic('lock') + 'Paid service by H View · you agree to a WhatsApp message or call about this enquiry' /* r106 */ + '</p></form>';
   }
 
   /* ---------- show / close */
   var hid = [], shown = false, box = null, back = null, lastFocus = null, tok = null, tokAt = 0;
-  function snoozed() { var u = +(ls('hvp_snooze') || 0); return Date.now() < u || ss('hvp_shown') === '1'; }
+  function snoozed() { return false; }
   function seen(m) { if (m.closest('.hvp') || m.hidden) return false; var r = m.getBoundingClientRect(), cs = getComputedStyle(m); return r.width > 40 && r.height > 40 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > .1; }
-  function busy() { if ([].some.call(d.querySelectorAll('[aria-modal="true"],dialog[open]'), seen)) return true; if (/^hidden/.test(getComputedStyle(d.body).overflowY) || /^hidden/.test(getComputedStyle(d.documentElement).overflowY)) return true; var a = d.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('.hvp')); }
+  function busy() { if ([].some.call(d.querySelectorAll('[aria-modal="true"],dialog[open]'), seen)) return true; return /^hidden/.test(getComputedStyle(d.body).overflowY) || /^hidden/.test(getComputedStyle(d.documentElement).overflowY); }
   function getTok() { tokAt = Date.now(); return fetch('/lp/api/tok', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { tok = j; return j; }).catch(function () { return null; }); }
   function close(why) {
-    if (!box) return; send(box.getAttribute('data-k'), 'pop_close', kind); if (why !== 'lead') ls('hvp_snooze', Date.now() + 2 * 864e5);
+    if (!box) return; send(box.getAttribute('data-k'), 'pop_close', kind);
     box.classList.remove('is-in'); if (back) back.classList.remove('is-in'); var b = box, bk = back; box = null; back = null;
     setTimeout(function () { b.remove(); if (bk) bk.remove(); }, RM ? 0 : 320); hid.forEach(function (n) { n.style.visibility = ''; }); hid = []; d.removeEventListener('keydown', onKey); if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
   }
@@ -87,6 +87,7 @@
   }
   function fill(k) { var s = C.svcs[k]; var set = function (sel, h) { var el = box.querySelector(sel); if (el) el.innerHTML = h; };
     set('[data-h]', gh(s.h)); set('[data-p]', esc(s.p)); set('[data-price]', 'From <b>' + esc(s.price) + '</b>'); set('[data-pts]', s.pts.map(function (p) { return '<li>' + ic('check') + esc(p) + '</li>'; }).join('')); set('[data-art]', art(k));
+    var photo = box.querySelector('[data-photo]'); if (photo) { photo.onerror = function () { if (s.fallback && photo.src.indexOf(s.fallback) < 0) { photo.onerror = null; photo.src = s.fallback; } }; photo.src = s.photo || s.fallback || ''; }
     var g = box.querySelector('[data-go]'); if (g) g.href = link(k, kind); }
   function submit(e) {
     e.preventDefault(); var f = e.target; if (!f.classList.contains('hvp-form')) return;
@@ -103,7 +104,7 @@
         need: 'Pop-up on ' + (kind === 'blog' ? 'article' : kind === 'ix' ? 'interactive page' : 'site page'), message: 'Page: ' + (d.title || '').slice(0, 140) + ' (' + path.slice(0, 120) + ')' }) })
         .then(function (r) { return r.json().catch(function () { return { error: 'Unexpected response (' + r.status + ')' }; }).then(function (x) { if (!r.ok || x.error) throw new Error(x.error || 'Could not send'); return x; }); });
     }).then(function (x) {
-      send(k, 'pop_lead', kind); ls('hvp_snooze', Date.now() + 30 * 864e5);
+      send(k, 'pop_lead', kind);
       var first = esc(el.name.value.trim().split(' ')[0]);
       f.outerHTML = '<div class="hvp-done"><div class="hvp-tick">' + ic('check') + '</div><b>Thank you, ' + first + '!</b><p>Our team will call you on ' + ph.slice(0, 5) + ' ' + ph.slice(5) + ' (' + esc(C.hours) + '). Ref #L' + (+x.id) + '.</p>'
         + (kind !== 'ix' && x.wa ? '<a class="hvp-wa" href="' + esc(x.wa) + '" target="_blank" rel="noopener">' + WA + 'Continue on WhatsApp</a>' : '') + '</div>';
@@ -116,8 +117,8 @@
 
   function show() {
     if (shown || snoozed()) return; if (busy()) { setTimeout(show, 3000); return; }
-    shown = true; ss('hvp_shown', '1');
-    var k = kind === 'blog' ? topic() : 'web';
+    shown = true;
+    var k = kind === 'blog' ? topic() : (/^\/crm-development\/?$/.test(path) ? 'crm' : (/^\/erp-development\/?$/.test(path) ? 'erp' : 'web'));
     loadCss(function () {
       lastFocus = d.activeElement; box = d.createElement('div'); box.setAttribute('data-k', k); box.setAttribute('role', 'dialog');
       var x = '<button class="hvp-x" type="button" data-x aria-label="Close">' + ic('x') + '</button>';
@@ -130,9 +131,9 @@
       } else {
         box.className = 'hvp hvp-page'; box.setAttribute('aria-label', 'Offer from H View'); box.setAttribute('aria-modal', 'true');
         back = d.createElement('div'); back.className = 'hvp-back';
-        box.innerHTML = x + '<div class="hvp-side" aria-hidden="true"><i class="hvp-b1"></i><i class="hvp-b2"></i><span class="hvp-ring r1"></span><span class="hvp-ring r2"></span><div data-art>' + art(k) + '</div><ul class="hvp-chips"><li>' + ic('bolt') + 'Fast delivery</li><li>' + ic('doc') + 'Fixed quote in writing</li><li>' + ic('headset') + 'Real people, real support</li></ul></div>'
-          + '<div class="hvp-body"><div class="hvp-kick"><span class="hvp-dot"></span>H View Digital Solutions</div><h3>Grow your business with <span class="hvp-g">our best prices</span></h3><p class="hvp-p">Pick what you need. We call you with a free consultation and a clear quote.</p>' + picks(k)
-          + '<ul class="hvp-pts" data-pts>' + C.svcs[k].pts.map(function (p) { return '<li>' + ic('check') + esc(p) + '</li>'; }).join('') + '</ul>' + form(k, kind) + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See full details ' + ic('arrow') + '</a></div>';
+        box.innerHTML = x + '<div class="hvp-side" aria-hidden="true"><img class="hvp-photo" data-photo src="' + esc(C.svcs[k].photo || C.svcs[k].fallback || '') + '" alt="" loading="eager"></div>'
+          + '<div class="hvp-body"><div class="hvp-kick"><span class="hvp-dot"></span>H View Digital Solutions</div><h3 data-h>' + gh(C.svcs[k].h) + '</h3><p class="hvp-p" data-p>' + esc(C.svcs[k].p) + '</p>' + picks(k) + form(k, kind) + '</div>';
+        var initialPhoto = box.querySelector('[data-photo]'); if (initialPhoto) initialPhoto.onerror = function () { var svc = C.svcs[k]; if (svc && svc.fallback) { initialPhoto.onerror = null; initialPhoto.src = svc.fallback; } };
         d.body.appendChild(back);
       }
       hid = [].filter.call(d.querySelectorAll('.hva-nudge.is-on'), seen); hid.forEach(function (n) { n.style.visibility = 'hidden'; });
@@ -144,12 +145,20 @@
   /* ---------- triggers */
   var on = C.on || {};
   function scrolled() { var h = d.documentElement; return (h.scrollTop + innerHeight) / Math.max(1, h.scrollHeight); }
-  /* r105: open about 4 s after landing on every page type (user request); styles load at once so it appears instantly.
-     ?hvp=1 in the address bar shows it again for testing, ignoring the snooze. */
-  if (/[?&]hvp=1\b/.test(L.search)) { ls('hvp_snooze', '0'); ss('hvp_shown', '0'); }
-  if (on[kind] && !snoozed()) {
+  /* r107: show after 3 seconds or once visitors reach halfway, whichever happens first. */
+  var triggerTimer = null, triggerDone = false;
+  function triggerOffer() {
+    if (triggerDone || shown || snoozed()) return;
+    triggerDone = true; if (triggerTimer) clearTimeout(triggerTimer);
+    W.removeEventListener('scroll', onOfferScroll); show();
+  }
+  function onOfferScroll() { if (scrolled() >= 0.5) triggerOffer(); }
+  var isTool = /^\/tools\/[a-z0-9-]+\/?$/.test(path); /* r108: on a tool page the offer waits until the tool has finished its job */
+if (isTool) { d.addEventListener('hvt:completed', function () { loadCss(function () {}); setTimeout(triggerOffer, 6000); }, { once: true }); }
+else if (kind === 'page' || kind === 'blog' || kind === 'ix') {
     loadCss(function () {});
-    setTimeout(function () { if (!shown) show(); }, 4000);
+    triggerTimer = setTimeout(triggerOffer, 3000);
+    W.addEventListener('scroll', onOfferScroll, { passive: true });
   }
 
   /* ---------- poster banner inside articles */

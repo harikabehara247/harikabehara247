@@ -17,7 +17,10 @@ function lp_route(PDO $pdo, $path){
     }
     if (preg_match('#^(website|crm|erp)-development$#', $p)) {
         if (substr((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), -1) !== '/') { header('Location: /' . $p . '/' . (($qs = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY)) !== '' ? '?' . $qs : ''), true, 301); exit; }
-        lp_migrate($pdo); $S = lp_by_slug($p); require_once __DIR__ . '/web2.php'; $pg = lp2_pick($pdo, $S); if ($pg) lp2_render($pdo, $S, $pg); else lp_render($pdo, $S); exit; /* r101 */
+        lp_migrate($pdo); $S = lp_by_slug($p); require_once __DIR__ . '/web2.php'; require_once __DIR__ . '/promo.php';
+        ob_start(); $pg = lp2_pick($pdo, $S); if ($pg) lp2_render($pdo, $S, $pg); else lp_render($pdo, $S); $html = ob_get_clean();
+        $tag = lp_promo_tag($pdo); if ($tag !== '' && strpos($html, '</body>') !== false) $html = str_replace('</body>', $tag . '</body>', $html);
+        echo $html; exit; /* r102 */
     }
     if ($p === 'lp/api/ev') { lp_migrate($pdo); lp_api_ev($pdo); exit; }
     if ($p === 'lp/api/lead') { lp_migrate($pdo); lp_api_lead($pdo); exit; }
@@ -91,6 +94,7 @@ function lp_api_lead(PDO $pdo){
     } else {
         $pdo->prepare('INSERT INTO hv_lp_leads (svc, name, phone, email, business, city, need, budget, message, via, src, med, cmp, sid, ip_hash, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),NOW())')->execute($row);
         $id = (int)$pdo->lastInsertId();
+        try { require_once dirname(__DIR__) . '/wa-core/lib.php'; if (function_exists('wa_fl_after_lead')) wa_fl_after_lead($pdo, $id); } catch (Throwable $e) { error_log('LP wa: ' . $e->getMessage()); } /* r106 */
         try {
             $f = dirname(__DIR__) . '/admin-core/notify.php'; if (is_file($f)) require_once $f;
             if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name, $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9], '/admin/?m=dashboard&go=landing-pages&tab=leads');
