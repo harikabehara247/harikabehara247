@@ -103,10 +103,12 @@ tr.lpt-row.is-open td{background:#F8F9FC}
         $lg = $logs[$id] ?? []; $lastReply = ''; foreach ($lg as $g) if ((string)$g['reply'] !== '') { $lastReply = (string)$g['reply']; break; }
         if ($lastReply === '' && (string)$r['note'] !== '') $lastReply = (string)$r['note'];
         echo '<tr class="lpt-row" id="lead-' . $id . '"><td><b>#L' . $id . '</b><span class="lpt-small">' . e(date('j M, g:i A', strtotime($r['created_at']))) . '</span>';
-        if ($waiting) echo '<span class="lpt-wait ' . ($age <= 10 ? 'ok' : ($age <= 30 ? 'warn' : 'late')) . '">Waiting ' . e(lp_leads_ago($age)) . '</span>';
+        if ($waiting && $r['next_at']) { $dm = (int)round((time() - strtotime($r['next_at'])) / 60); /* r114: call booked in the pop-up */
+            echo '<span class="lpt-wait ' . ($dm < 0 ? 'ok' : ($dm <= 30 ? 'warn' : 'late')) . '">' . ($dm > 30 ? 'Booked call missed: ' : 'Call booked: ') . e(date('D j M, g:i A', strtotime($r['next_at']))) . '</span>'; }
+        elseif ($waiting) echo '<span class="lpt-wait ' . ($age <= 10 ? 'ok' : ($age <= 30 ? 'warn' : 'late')) . '">Waiting ' . e(lp_leads_ago($age)) . '</span>';
         elseif ($r['took'] !== null) echo '<span class="lpt-small">First call after ' . e(lp_leads_ago((int)$r['took'])) . '</span>';
         echo '</td><td class="w"><b style="color:' . ($c[$r['svc']] ?? '#667085') . '">●</b> <b>' . e($S[$r['svc']]['short'] ?? $r['svc']) . '</b> · ' . e($r['name']) . '<br><a href="tel:+91' . e($r['phone']) . '">' . e($r['phone']) . '</a> · <a href="' . e($wa) . '" target="_blank" rel="noopener">WhatsApp</a>';
-        $biz = trim(($r['business'] ?? '') . ($r['city'] ? ' · ' . $r['city'] : '')); if ($biz !== '') echo '<span class="lpt-small">Business: ' . e($biz) . '</span>';
+        $biz = trim(($r['business'] ?? '') . ($r['city'] ? ' · ' . $r['city'] : '')); if ($biz !== '') echo '<span class="lpt-small">Business: ' . e($biz) . '</span>'; if ($r['email']) echo '<span class="lpt-small">Email: <a href="mailto:' . e($r['email']) . '">' . e($r['email']) . '</a></span>';
         $need = trim(($r['need'] ?? '') . ($r['budget'] ? ' · ' . $r['budget'] : '')); if ($need !== '') echo '<span class="lpt-small">Need: ' . e($need) . '</span>';
         if ($r['message']) echo '<span class="lpt-small">' . nl2br(e(mb_substr((string)$r['message'], 0, 300))) . '</span>';
         $from = ['popup' => 'Pop-up', 'form' => 'Landing page form', 'assistant' => 'Landing page assistant', 'banner' => 'Article banner'][$r['via']] ?? $r['via'];

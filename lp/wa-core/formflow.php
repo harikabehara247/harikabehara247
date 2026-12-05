@@ -79,6 +79,9 @@ function wa_fl_tpls(){
     $foot = 'Mon to Sat, 10 am to 7 pm. Reply STOP to opt out.';
     $qr = function (array $t) { return array_map(function ($x) { return ['type' => 'QUICK_REPLY', 'text' => $x]; }, $t); };
     return [
+        'hv_call_booked' => ['use' => 'Sent automatically when someone books a call in the pop-up (r114)', 'header' => 'Your call with H View is booked',
+            'body' => "Hello {{1}},\n\nThank you for booking a call with H View Digital Solutions about {{2}}.\n\nYour call is scheduled for {{3}}. Our team will call you on this number at that time.\n\nIf you need a different time, please reply to this message." . wa_fl_sign(),
+            'example' => ['Priya', 'a website', 'Tue 8 Dec, 11 am – 12 pm'], 'footer' => $foot, 'buttons' => []],
         'hv_enquiry_intro' => ['use' => 'Sent automatically after a website form (no buttons)', 'header' => 'Your enquiry with H View',
             'body' => "Hello {{1}},\n\nThank you for your enquiry about {{2}}. We have received your details and would be glad to help.\n\nThe next step is a short call of about 10 minutes to understand your requirements, after which we share a clear, written quote.\n\nPlease reply with a convenient time for the call, or call us on +91 70751 46751, Monday to Saturday, 10 am to 7 pm." . wa_fl_sign(),
             'example' => ['Priya', 'a website'], 'footer' => $foot, 'buttons' => []],
@@ -146,6 +149,18 @@ function wa_fl_send(PDO $pdo, $leadId){
     if ((int)$q->fetchColumn() > 0) return $done('recent', ['wa_cid' => $c['id']]);
     $first = wa_fl_first($L['name']) ?: 'there'; $svc = wa_fl_svc_phrase($L['svc']); $id = (int)$L['id'];
     $GLOBALS['wa_lang'] = '';
+    $booked = !empty($L['next_at']) && strtotime((string)$L['next_at']) > time() - 3600; /* r114: a call was booked in the pop-up: confirm the time, do not ask for one */
+    if ($booked) {
+        $when = function_exists('lp_slot_label') ? lp_slot_label($L['next_at']) : date('D j M, g:i A', strtotime((string)$L['next_at']));
+        $W = wa_fl_tpls()['hv_call_booked']; $log = '*' . $W['header'] . "*\n\n" . str_replace(['{{1}}', '{{2}}', '{{3}}'], [$first, $svc, $when], $W['body']);
+        if (wa_window_left($c) > 120) $r = wa_text($pdo, $c, $log, WA_FL_AUTHOR);
+        else {
+            $all = wa_fl_tpl_all($pdo); if (($all['hv_call_booked']['status'] ?? '') !== 'APPROVED') return $done('waiting-template', ['wa_cid' => $c['id']]);
+            $m = wa_fl_month($pdo); $cap = (float)wa_fl_set($pdo, 'fl_cap'); if ($cap > 0 && $m['cost'] >= $cap) return $done('cap-reached', ['wa_cid' => $c['id']]);
+            $r = wa_send($pdo, $c, ['type' => 'template', 'template' => ['name' => 'hv_call_booked', 'language' => ['code' => 'en'], 'components' => [['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $first], ['type' => 'text', 'text' => $svc], ['type' => 'text', 'text' => $when]]]]]], WA_FL_AUTHOR, $log, 'template');
+        }
+        goto sent;
+    }
     if (wa_window_left($c) > 120) {
         /* they wrote to us in the last 24 hours: a normal message is free, no template needed */
         $W = wa_fl_tpls()['hv_enquiry_intro'];
@@ -176,7 +191,7 @@ function wa_fl_send(PDO $pdo, $leadId){
     sent:
     $mid =(int)$pdo->query('SELECT MAX(id) FROM hv_wa_messages WHERE contact_id = ' . (int)$c['id'])->fetchColumn();
     if (empty($r['ok'])) return $done('failed', ['wa_cid' => $c['id'], 'wa_msg' => $mid ?: null]);
-    wa_bot_save($pdo, $c, 'fl', ['lead' => $id]);
+    if (empty($booked)) wa_bot_save($pdo, $c, 'fl', ['lead' => $id]);
     return $done('sent', ['wa_cid' => $c['id'], 'wa_msg' => $mid ?: null]);
 }
 /* called by lp-core/lp.php after a new lead is saved: answer the visitor first, then send */

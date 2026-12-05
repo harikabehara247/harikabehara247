@@ -81,7 +81,16 @@ function lp_api_lead(PDO $pdo){
     $err = [];
     if (mb_strlen($name) < 2) $err['name'] = 'Please enter your name.';
     if (!preg_match('/^[6-9]\d{9}$/', $phone)) $err['phone'] = 'Please enter a valid 10-digit mobile number.';
-    if (($in['via'] ?? '') === 'popup' && mb_strlen(lp_clean($in['business'] ?? '', 120)) < 2) $err['business'] = 'Please enter your business name.'; /* r113: pop-up is for business enquiries only */
+    $slot = null; /* r114: the pop-up books a call: email, requirement, date and a one-hour slot are required */
+    if (($in['via'] ?? '') === 'popup') {
+        if (!$email) $err['email'] = 'Please enter a valid email address.';
+        $cd = (string)($in['call_date'] ?? ''); $ch = (int)($in['call_hour'] ?? 0); $ct = preg_match('/^\d{4}-\d{2}-\d{2}$/', $cd) ? strtotime($cd . ' ' . sprintf('%02d', $ch) . ':00:00') : false;
+        if (!$ct || $ch < 10 || $ch > 18) $err['slot'] = 'Please choose a date and time for the call.';
+        elseif (date('w', $ct) === '0') $err['slot'] = 'We call Monday to Saturday. Please choose another day.';
+        elseif ($ct + 3600 <= time() + 600) $err['slot'] = 'That time has already passed. Please choose a later time.';
+        elseif ($ct > time() + 16 * 86400) $err['slot'] = 'Please choose a date in the next two weeks.';
+        else $slot = date('Y-m-d H:i:s', $ct);
+    }
     if ($err) lp_json(['error' => reset($err), 'fields' => $err], 422);
     $ip = lp_ip_hash(); $q = $pdo->prepare('SELECT COUNT(*) FROM hv_lp_leads WHERE ip_hash = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)'); $q->execute([$ip]);
     if ((int)$q->fetchColumn() >= 5) lp_json(['error' => 'We already have your details. Our team will contact you soon.'], 429);
@@ -90,6 +99,7 @@ function lp_api_lead(PDO $pdo){
     $row = [$svc, $name, $phone, $email, lp_clean($in['business'] ?? '', 120) ?: null, lp_clean($in['city'] ?? '', 80) ?: null, lp_clean($in['need'] ?? '', 120) ?: null, lp_clean($in['budget'] ?? '', 40) ?: null,
         mb_substr(trim(strip_tags((string)($in['message'] ?? ''))), 0, 2000) ?: null, in_array($in['via'] ?? '', ['form', 'assistant', 'popup', 'banner'], true) ? $in['via'] : 'form',
         lp_clean($in['src'] ?? '', 40) ?: null, lp_clean($in['med'] ?? '', 40) ?: null, lp_clean($in['cmp'] ?? '', 60) ?: null, preg_replace('/[^a-f0-9]/', '', (string)($in['sid'] ?? '')) ?: null, $ip];
+    if ($slot) $row[8] = 'Call booked for ' . lp_slot_label($slot) . ($row[8] ? "\n" . $row[8] : ''); /* r114 */
     if ($dup) {
         $pdo->prepare('UPDATE hv_lp_leads SET message = CONCAT(COALESCE(message, ""), ?), updated_at = NOW() WHERE id = ?')->execute(["\n\n[again " . date('d M H:i') . '] ' . ($row[8] ?? $row[6] ?? ''), $dup]);
         $id = $dup;
@@ -100,11 +110,15 @@ function lp_api_lead(PDO $pdo){
         try { require_once dirname(__DIR__) . '/wa-core/lib.php'; if (function_exists('wa_fl_after_lead')) wa_fl_after_lead($pdo, $id); } catch (Throwable $e) { error_log('LP wa: ' . $e->getMessage()); } /* r106 */
         try {
             $f = dirname(__DIR__) . '/admin-core/notify.php'; if (is_file($f)) require_once $f;
-            if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name, $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9] . "\nPlease call within 30 minutes and log the call in the lead tracker.", '/admin/?m=dashboard&go=landing-pages&tab=leads');
+            if (function_exists('hv_notify')) hv_notify($pdo, 'lead', '🎯 New ' . $S['short'] . ' lead: ' . $name . ($slot ? ' (call ' . lp_slot_label($slot) . ')' : ''), $name . ' · ' . $phone . ($row[4] ? ' · ' . $row[4] : '') . ($row[5] ? ' · ' . $row[5] : '') . ($row[6] ? "\nNeeds: " . $row[6] : '') . ($row[7] ? "\nBudget: " . $row[7] : '') . ($row[8] ? "\n" . mb_substr($row[8], 0, 300) : '') . "\nSource: " . ($row[10] ?: 'direct') . ' · via ' . $row[9] . "\nPlease call within 30 minutes and log the call in the lead tracker.", '/admin/?m=dashboard&go=landing-pages&tab=leads');
         } catch (Throwable $e) { error_log('LP notify: ' . $e->getMessage()); }
     }
+    if ($slot) { /* r114: keep the booked time on the lead (shown in the tracker) and confirm it by email */
+        try { $pdo->prepare('UPDATE hv_lp_leads SET next_at = ? WHERE id = ?')->execute([$slot, $id]); } catch (Throwable $e) { error_log('LP slot: ' . $e->getMessage()); }
+        if (!$dup && $email) register_shutdown_function(function () use ($pdo, $email, $name, $phone, $S, $svc, $slot, $id) { try { lp_booking_mail($pdo, $email, $name, $phone, $S + ['key' => $svc], $slot, $id); } catch (Throwable $e) { error_log('LP booking mail: ' . $e->getMessage()); } });
+    }
     $wa = 'https://wa.me/' . lp_phone($pdo) . '?text=' . rawurlencode('Hi H View 👋 I am ' . $name . '. I just sent an enquiry for ' . $S['wa'] . ' (ref #L' . $id . '). [' . $S['tag'] . ']');
-    lp_json(['ok' => true, 'id' => $id, 'wa' => $wa]);
+    lp_json(['ok' => true, 'id' => $id, 'wa' => $wa, 'slot' => $slot ? lp_slot_label($slot) : null]);
 }
 
 /* ------------------------------------------------ page */
@@ -267,4 +281,28 @@ function lp_mock($m){
         <div class="mk-erp-grid"><div class="mk-inv"><h4>Tax invoice <small>INV-0482</small></h4><p><span>Steel pipe 2"</span><b>₹18,400</b></p><p><span>Elbow joints ×40</span><b>₹3,200</b></p><p><span>PVC fittings</span><b>₹5,600</b></p><p class="mk-gst"><span>CGST 9% + SGST 9%</span><b>₹4,896</b></p><p class="mk-tot"><span>Total</span><b>₹32,096</b></p></div>
         <div class="mk-stock"><h4>Stock</h4><p><span>Pipes</span><i style="--w:82%"></i></p><p><span>Joints</span><i style="--w:56%"></i></p><p class="low"><span>Fittings</span><i style="--w:14%"></i></p><p><span>Valves</span><i style="--w:68%"></i></p></div></div></div>
         <div class="mk-toast"><span>🧾</span><div><b>Invoice shared</b><small>on WhatsApp · ₹32,096</small></div></div><p class="mk-note">Illustration · sample data</p></div>';
+}
+
+/* r114: "Tue 8 Dec, 11 am – 12 pm" */
+function lp_slot_label($slot){
+    $t = strtotime((string)$slot); if (!$t) return '';
+    $h = function ($x) { $x = (int)$x % 24; return ($x % 12 ?: 12) . ($x < 12 ? ' am' : ' pm'); };
+    return date('D j M', $t) . ', ' . $h(date('G', $t)) . ' – ' . $h((int)date('G', $t) + 1);
+}
+/* r114: confirmation email to the person who booked the call */
+function lp_booking_mail(PDO $pdo, $email, $name, $phone, array $S, $slot, $id){
+    $f = dirname(__DIR__) . '/admin-core/mailer.php'; if (!is_file($f)) return; require_once $f;
+    if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+    $first = trim(strtok(trim((string)$name), ' ') ?: (string)$name); $when = lp_slot_label($slot);
+    $what = ['web' => 'a website for your business', 'crm' => 'CRM software', 'erp' => 'ERP and billing software'][$S['key'] ?? ''] ?? 'our digital services';
+    $tel = '+91 ' . substr($phone, 0, 5) . ' ' . substr($phone, 5);
+    $inner = '<p>Hello ' . e($first) . ',</p>'
+        . '<p>Thank you for booking a call with H View Digital Solutions about ' . e($what) . '.</p>'
+        . '<p style="padding:14px 16px;border-radius:12px;background:#f4f5fb"><b>Your call:</b> ' . e($when) . '<br><b>We will call you on:</b> ' . e($tel) . '<br><b>Reference:</b> #L' . (int)$id . '</p>'
+        . '<p>On the call we will understand your requirement, and then share a clear, written quote. There is no charge for the call.</p>'
+        . '<p>If you need another time, reply to this email or WhatsApp us on +91 70751 46751 (Monday to Saturday, 10 am to 7 pm).</p>'
+        . '<p>Regards,<br>Harika<br>H View Digital Solutions</p>';
+    $subject = 'Your call with H View is booked: ' . $when;
+    $html = function_exists('hv_email_layout') ? hv_email_layout($pdo, $subject, $inner, null, 'member') : $inner;
+    hv_send_now($pdo, $email, $subject, $html, trim(strip_tags(str_replace(['<br>', '</p>'], "\n", $inner))));
 }
