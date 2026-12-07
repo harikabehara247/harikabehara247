@@ -61,6 +61,7 @@
   function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
   function hr(h) { return (h % 12 || 12) + (h < 12 ? ' am' : ' pm'); }
   function dayOf(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
+  function nowOpen() { var t = new Date(); return t.getDay() !== 0 && (t.getHours() * 60 + t.getMinutes()) >= 600 && (t.getHours() * 60 + t.getMinutes()) < 1125; } /* r116: Mon–Sat, 10:00–18:45 */
   function hoursFor(v) { var dt = dayOf(v), out = [], now = Date.now(); if (!dt) return out; for (var h = 10; h <= 18; h++) { var t = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), h).getTime(); if (t + 3600e3 > now + 15 * 6e4) out.push(h); } return out; }
   function firstDay() { var t = new Date(); for (var i = 0; i < 8; i++) { var x = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i); if (x.getDay() !== 0 && hoursFor(ymd(x)).length) return ymd(x); } return ymd(t); }
   function dayLabel(v) { var dt = dayOf(v); return dt ? dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : v; }
@@ -70,6 +71,7 @@
       + '<label><span class="hvp-sr">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Your name"></label>'
       + '<div class="hvp-f2 hvp-row2"><label><span class="hvp-sr">Email address</span><input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="Email address"></label><label><span class="hvp-sr">Mobile number</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="14" placeholder="Mobile number"></label></div>'
       + '<label><span class="hvp-sr">Your requirement</span><select name="need" required>' + opts + '</select></label>'
+      + '<label><span class="hvp-sr">About your requirement</span><textarea name="notes" rows="2" required maxlength="500" placeholder="Tell us what you need, e.g. a website for my clothing store with 5 pages and online payments"></textarea></label>' /* r116 */
       + '<p class="hvp-when">When should we call you? <small>Mon–Sat, 10 am–7 pm</small></p>'
       + '<div class="hvp-f2 hvp-row2"><label><span class="hvp-sr">Call date</span><input name="call_date" type="date" required></label><label><span class="hvp-sr">Call time</span><select name="call_hour" required><option value="" selected disabled>Select time</option></select></label></div>'
       + '<label class="hvp-ok"><input type="checkbox" name="biz_ok" required><span>I need a <b>paid</b> website, CRM or ERP for my business. This is <b>not</b> for making a birthday wish or greeting.</span></label>' /* r115 */
@@ -79,7 +81,7 @@
   function setupBook() {
     var f = box && box.querySelector('.hvp-book'); if (!f) return; var el = f.elements, t = new Date();
     el.call_date.min = ymd(t); el.call_date.max = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 14)); el.call_date.value = firstDay();
-    function hours() { var keep = el.call_hour.value, hs = hoursFor(el.call_date.value), h = '<option value="" selected disabled>' + (hs.length ? 'Select time' : 'No times left that day') + '</option>';
+    function hours() { var keep = el.call_hour.value, hs = hoursFor(el.call_date.value), h = '<option value="" selected disabled>' + (hs.length ? 'Select time' : 'No times left that day') + '</option>' + (el.call_date.value === ymd(new Date()) && nowOpen() ? '<option value="now"' + (keep === 'now' ? ' selected' : '') + '>Call me now (in 15 min)</option>' : '');
       hs.forEach(function (x) { h += '<option value="' + x + '"' + (String(x) === keep ? ' selected' : '') + '>' + hr(x) + ' – ' + hr(x + 1) + '</option>'; }); el.call_hour.innerHTML = h; }
     hours();
     el.call_date.addEventListener('change', function () { var msg = f.querySelector('.hvp-msg'), dt = dayOf(el.call_date.value); el.call_date.classList.remove('is-bad');
@@ -121,11 +123,12 @@
     e.preventDefault(); var f = e.target; if (!f.classList.contains('hvp-form')) return;
     var msg = f.querySelector('.hvp-msg'), btn = f.querySelector('button'), el = f.elements, k = el.need.value;
     var ph = el.phone.value.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, ''), bad = null, dt = dayOf(el.call_date.value);
-    [el.name, el.email, el.phone, el.need, el.call_date, el.call_hour, el.biz_ok].forEach(function (x) { x.classList.remove('is-bad'); });
+    [el.name, el.email, el.phone, el.need, el.notes, el.call_date, el.call_hour, el.biz_ok].forEach(function (x) { x.classList.remove('is-bad'); });
     if (el.name.value.trim().length < 2) bad = [el.name, 'Please enter your name.'];
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(el.email.value.trim())) bad = [el.email, 'Please enter a valid email address.'];
     else if (!/^[6-9]\d{9}$/.test(ph)) bad = [el.phone, 'Please enter a valid 10-digit mobile number.'];
     else if (!C.svcs[k]) bad = [el.need, 'Please select your requirement.'];
+    else if (el.notes.value.trim().length < 10) bad = [el.notes, 'Please tell us a little about what you need, in a few words.'];
     else if (!dt) bad = [el.call_date, 'Please choose a date for the call.'];
     else if (dt.getDay() === 0) bad = [el.call_date, 'We call Monday to Saturday. Please choose another day.'];
     else if (!el.call_hour.value) bad = [el.call_hour, 'Please choose a time for the call.'];
@@ -137,13 +140,13 @@
       if (!j || !j.csrf) throw new Error('Could not connect. Please try again.');
       var t = j.now - Math.max(3, Math.round((Date.now() - tokAt) / 1000)) - 1;
       return fetch('/lp/api/lead', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ svc: k, csrf: j.csrf, t: t, sid: sid, name: el.name.value, email: el.email.value.trim(), page: path.slice(0, 160), phone: ph, website: el.website.value, via: 'popup', src: 'hview-site', med: kind, cmp: 'popup',
-        need: NEED[k], biz_ok: el.biz_ok.checked ? 1 : 0, call_date: el.call_date.value, call_hour: el.call_hour.value, message: 'Pop-up on ' + (kind === 'blog' ? 'article' : kind === 'ix' ? 'interactive page' : 'site page') + ': ' + (d.title || '').slice(0, 140) + ' (' + path.slice(0, 120) + ')' }) })
+        need: NEED[k], notes: el.notes.value.trim(), biz_ok: el.biz_ok.checked ? 1 : 0, call_date: el.call_date.value, call_hour: el.call_hour.value, message: 'Requirement: ' + el.notes.value.trim().slice(0, 500) + '\n\nPop-up on ' + (kind === 'blog' ? 'article' : kind === 'ix' ? 'interactive page' : 'site page') + ': ' + (d.title || '').slice(0, 140) + ' (' + path.slice(0, 120) + ')' }) })
         .then(function (r) { return r.json().catch(function () { return { error: 'Unexpected response (' + r.status + ')' }; }).then(function (x) { if (!r.ok || x.error) throw new Error(x.error || 'Could not send'); return x; }); });
     }).then(function (x) {
       send(k, 'pop_lead', kind);
-      var first = esc(el.name.value.trim().split(' ')[0]), when = x.slot ? esc(x.slot) : esc(dayLabel(el.call_date.value) + ', ' + hr(+el.call_hour.value) + ' – ' + hr(+el.call_hour.value + 1));
-      f.outerHTML = '<div class="hvp-done"><div class="hvp-tick">' + ic('check') + '</div><b>Your call is booked, ' + first + '!</b><p>Our team will call you on <strong>' + ph.slice(0, 5) + ' ' + ph.slice(5) + '</strong> on <strong>' + when + '</strong> about: ' + esc(NEED[k].replace(/^I need /, '')) + '.</p><p class="hvp-done-s">A confirmation has been sent to ' + esc(el.email.value.trim()) + '. Ref #L' + (+x.id) + '.</p>'
-        + (x.wa ? '<a class="hvp-wa" href="' + esc(x.wa) + '" target="_blank" rel="noopener">' + WA + 'Need another time? WhatsApp us</a>' : '') + '</div>';
+      var first = esc(el.name.value.trim().split(' ')[0]), now = el.call_hour.value === 'now', when = x.slot ? esc(x.slot) : (now ? 'within the next 15 minutes' : esc(dayLabel(el.call_date.value) + ', ' + hr(+el.call_hour.value) + ' – ' + hr(+el.call_hour.value + 1)));
+      f.outerHTML = '<div class="hvp-done"><div class="hvp-tick">' + ic('check') + '</div><b>Your call is booked, ' + first + '!</b><p>Our team will call you on <strong>' + ph.slice(0, 5) + ' ' + ph.slice(5) + '</strong> ' + (now ? '' : 'on ') + '<strong>' + when + '</strong> about: ' + esc(NEED[k].replace(/^I need /, '')) + '.</p><p class="hvp-done-s">A confirmation has been sent to ' + esc(el.email.value.trim()) + '. Ref #L' + (+x.id) + '.</p>'
+        + '<div class="hvp-now"><a class="hvp-call" href="tel:+' + esc(x.tel || '917075146751') + '">' + ic('headset') + 'Call us now</a>' + (x.wa ? '<a class="hvp-wa" href="' + esc(x.wa) + '" target="_blank" rel="noopener">' + WA + 'WhatsApp us</a>' : '') + '</div><p class="hvp-done-s">Mon–Sat, 10 am–7 pm. Save our number so you know it is us when we call.</p></div>';
     }).catch(function (er) { btn.disabled = false; msg.className = 'hvp-msg err'; msg.textContent = er.message; });
   }
   function head(k) { return '<div class="hvp-kick"><span class="hvp-dot"></span>H View Digital Solutions</div><h3>Websites, CRM &amp; ERP <span class="hvp-g">for Your Business</span></h3><p class="hvp-p">Book a free call with our team at a time that suits you. Websites start at ' + esc(C.svcs.web.price) + '.</p>'; } /* r114 */

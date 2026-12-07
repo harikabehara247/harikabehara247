@@ -1,0 +1,13 @@
+
+/* r116: requirement notes, "call us now" buttons, room for the extra box */
+.hvp-form textarea{display:block;width:100%;min-height:62px;max-height:120px;margin:0;padding:10px 14px;border:1.5px solid transparent;border-radius:14px;font:500 14px/1.4 'Inter',sans-serif;color:var(--ink);background:var(--soft);resize:vertical;box-shadow:none;transition:border-color .2s,box-shadow .2s,background .2s}
+.hvp-form textarea::placeholder{color:#8f96b5;opacity:1}
+.hvp-form textarea:focus{outline:0;border-color:var(--hb);box-shadow:0 0 0 4px rgba(30,76,255,.12);background:#fff}
+.hvp-form textarea.is-bad{border-color:var(--hp)!important;box-shadow:0 0 0 4px rgba(216,27,118,.12)!important}
+.hvp-now{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.hvp-now a{display:flex;align-items:center;justify-content:center;gap:7px;height:46px;border-radius:999px;font:700 14.5px 'DM Sans',sans-serif;text-decoration:none}
+.hvp-now .hvp-call{color:#fff;background:var(--grad);box-shadow:0 12px 24px -12px rgba(101,83,217,.75)}
+.hvp-now .hvp-wa{margin:0;color:#0b7a3e;background:#e8f8ef;border:1.5px solid #bfe9d0}
+.hvp-now .hvp-ic,.hvp-now svg{width:17px;height:17px}
+@media (min-width:641px){.hvp-page{height:min(690px,calc(100dvh - 32px));max-height:calc(100dvh - 32px)}} /* r116 */
+@media (max-width:640px){.hvp-form textarea{min-height:56px;font-size:14px;padding:9px 12px}}
