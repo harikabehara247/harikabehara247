@@ -71,7 +71,7 @@
       + '<label><span class="hvp-sr">Your name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Your name"></label>'
       + '<div class="hvp-f2 hvp-row2"><label><span class="hvp-sr">Email address</span><input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="Email address"></label><label><span class="hvp-sr">Mobile number</span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="14" placeholder="Mobile number"></label></div>'
       + '<label><span class="hvp-sr">Your requirement</span><select name="need" required>' + opts + '</select></label>'
-      + '<label><span class="hvp-sr">About your requirement</span><textarea name="notes" rows="2" required maxlength="500" placeholder="Tell us what you need, e.g. a website for my clothing store with 5 pages and online payments"></textarea></label>' /* r116 */
+      + '<label><span class="hvp-sr">About your requirement</span><textarea name="notes" rows="2" required maxlength="500" placeholder="What do you need? e.g. website for my clothing store"></textarea></label>' /* r116 */
       + '<p class="hvp-when">When should we call you? <small>Mon–Sat, 10 am–7 pm</small></p>'
       + '<div class="hvp-f2 hvp-row2"><label><span class="hvp-sr">Call date</span><input name="call_date" type="date" required></label><label><span class="hvp-sr">Call time</span><select name="call_hour" required><option value="" selected disabled>Select time</option></select></label></div>'
       + '<label class="hvp-ok"><input type="checkbox" name="biz_ok" required><span>I need a <b>paid</b> website, CRM or ERP for my business. This is <b>not</b> for making a birthday wish or greeting.</span></label>' /* r115 */

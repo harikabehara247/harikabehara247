@@ -11,3 +11,4 @@
 .hvp-now .hvp-ic,.hvp-now svg{width:17px;height:17px}
 @media (min-width:641px){.hvp-page{height:min(690px,calc(100dvh - 32px));max-height:calc(100dvh - 32px)}} /* r116 */
 @media (max-width:640px){.hvp-form textarea{min-height:56px;font-size:14px;padding:9px 12px}}
+@media (max-width:640px){.hvp-page .hvp-side{flex-basis:clamp(140px,23dvh,200px)!important}} /* r116b */
