@@ -149,7 +149,13 @@
         + '<div class="hvp-now"><a class="hvp-call" href="tel:+' + esc(x.tel || '917075146751') + '">' + ic('headset') + 'Call us now</a>' + (x.wa ? '<a class="hvp-wa" href="' + esc(x.wa) + '" target="_blank" rel="noopener">' + WA + 'WhatsApp us</a>' : '') + '</div><p class="hvp-done-s">Mon–Sat, 10 am–7 pm. Save our number so you know it is us when we call.</p></div>';
     }).catch(function (er) { btn.disabled = false; msg.className = 'hvp-msg err'; msg.textContent = er.message; });
   }
-  function head(k) { return '<div class="hvp-kick"><span class="hvp-dot"></span>H View Digital Solutions</div><h3>Websites, CRM &amp; ERP <span class="hvp-g">for Your Business</span></h3><p class="hvp-p">Book a free call with our team at a time that suits you. Websites start at ' + esc(C.svcs.web.price) + '.</p>'; } /* r114 */
+  function head(k, links) { return '<div class="hvp-kick"><span class="hvp-dot"></span>H View Digital Solutions</div><h3>Websites, CRM &amp; ERP <span class="hvp-g">for Your Business</span></h3><p class="hvp-p">' + (links ? 'Websites from ' + esc(C.svcs.web.price) + ', CRM from ' + esc(C.svcs.crm.price) + ' and ERP from ' + esc(C.svcs.erp.price) + '. See the plans and book a free call.' : 'Book a free call with our team at a time that suits you. Websites start at ' + esc(C.svcs.web.price) + '.') + '</p>'; } /* r114, r117 */
+  /* r117: on articles and wish pages the pop-up only links to the service pages (the booking form lives there) */
+  function goCard(k, place) {
+    var lab = { web: 'See website plans', crm: 'See CRM plans', erp: 'See ERP and billing plans' }, nm = { web: 'Websites', crm: 'CRM', erp: 'ERP and billing' }, alt = Object.keys(lab).filter(function (x) { return x !== k; });
+    return '<div class="hvp-go"><a class="hvp-btn" data-go href="' + link(k, place) + '"><span>' + lab[k] + '</span>' + ic('arrow') + '</a>'
+      + '<p class="hvp-go-alt">Or see <a data-go href="' + link(alt[0], place) + '">' + nm[alt[0]] + '</a> · <a data-go href="' + link(alt[1], place) + '">' + nm[alt[1]] + '</a></p></div>';
+  }
   var PIC = { web: 'monitor', crm: 'users', erp: 'layers' };
   function picks(k) { var h = '<div class="hvp-picks" role="group" aria-label="Choose a service">'; for (var x in C.svcs) h += '<button type="button" class="hvp-pick" data-pick="' + x + '" aria-pressed="false">' + ic(PIC[x]) + '<b>' + esc(C.svcs[x].short) + '</b><small>from ' + esc(C.svcs[x].price) + '</small></button>'; return h + '</div>'; }
   function confetti() { if (RM) return ''; var h = '<div class="hvp-confetti" aria-hidden="true">'; for (var i = 0; i < 18; i++) h += '<i style="--x:' + (Math.random() * 100).toFixed(1) + '%;--d:' + (Math.random() * .6).toFixed(2) + 's;--r:' + Math.round(Math.random() * 360) + 'deg;--c:' + ['#1E4CFF', '#D81B76', '#6553D9', '#7C9BFF', '#F28AB9'][i % 5] + '"></i>'; return h + '</div>'; }
@@ -163,10 +169,10 @@
       var x = '<button class="hvp-x" type="button" data-x aria-label="Close">' + ic('x') + '</button>';
       if (kind === 'blog') {
         box.className = 'hvp hvp-blog'; box.setAttribute('aria-label', 'Offer from H View'); box.setAttribute('aria-modal', 'false');
-        box.innerHTML = x + '<div class="hvp-top"><i class="hvp-b1"></i><i class="hvp-b2"></i><div data-art>' + art(k) + '</div><span class="hvp-price" data-price>From <b>' + esc(C.svcs[k].price) + '</b></span></div><div class="hvp-body">' + head(k) + form(k, kind) + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See plans &amp; examples ' + ic('arrow') + '</a></div>';
+        box.innerHTML = x + '<div class="hvp-top"><i class="hvp-b1"></i><i class="hvp-b2"></i><div data-art>' + art(k) + '</div><span class="hvp-price" data-price>From <b>' + esc(C.svcs[k].price) + '</b></span></div><div class="hvp-body">' + head(k, true) + goCard(k, kind) + '</div>';
       } else if (kind === 'ix') {
         box.className = 'hvp hvp-ix'; box.setAttribute('aria-label', 'H View paid services'); box.setAttribute('aria-modal', 'false');
-        box.innerHTML = x + confetti() + '<div class="hvp-body"><span class="hvp-paid">Paid service</span>' + head(k) + form(k, kind) + '<button type="button" class="hvp-wish" data-x>Here to make a wish or greeting? Close this and continue ' + ic('arrow') + '</button>' + '<a class="hvp-more" data-go href="' + link(k, kind) + '">See plans &amp; examples ' + ic('arrow') + '</a></div>';
+        box.innerHTML = x + confetti() + '<div class="hvp-body"><span class="hvp-paid">Paid service</span>' + head(k, true) + goCard(k, kind) + '<button type="button" class="hvp-wish" data-x>Making a wish? Close this, it stays free ' + ic('arrow') + '</button></div>';
       } else {
         box.className = 'hvp hvp-page'; box.setAttribute('aria-label', 'Offer from H View'); box.setAttribute('aria-modal', 'true');
         back = d.createElement('div'); back.className = 'hvp-back';

@@ -1,0 +1,6 @@
+
+/* r117: link card on articles and wish pages (no form there) */
+.hvp-go{margin:12px 0 0}
+.hvp-go a.hvp-btn{text-decoration:none;color:#fff}
+.hvp-go-alt{margin:10px 0 0;text-align:center;font-size:13px;color:var(--txt)}
+.hvp-go-alt a{color:var(--hb);font-weight:600;text-decoration:underline;text-underline-offset:3px}
